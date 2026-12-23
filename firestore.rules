@@ -1,0 +1,68 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidNickname(value) {
+      return value is string
+        && value.size() >= 1
+        && value.size() <= 20
+        && value.trim().size() >= 1;
+    }
+
+    function isValidScore(value) {
+      return value is int
+        && value >= 0
+        && value <= 1000000;
+    }
+
+    function isValidWatermelons(value) {
+      return value is int
+        && value >= 0
+        && value <= 500;
+    }
+
+    function isValidScoreEntry(data) {
+      return data.keys().hasAll(['nickname', 'score', 'watermelons', 'createdAt'])
+        && data.keys().hasOnly(['nickname', 'score', 'watermelons', 'createdAt'])
+        && isValidNickname(data.nickname)
+        && isValidScore(data.score)
+        && isValidWatermelons(data.watermelons)
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    // =========================================================================
+    // Public Leaderboard: /scores/{scoreId}
+    // =========================================================================
+    // NOTE: This game is currently an unauthenticated static HTML/JS browser
+    // game. Public `create` is allowed by design so players can submit scores
+    // without signing in. Strict schema, type, range, and server-timestamp
+    // validation mitigate malformed data and timestamp spoofing, though they
+    // cannot prevent automated spam or fabricated scores within valid bounds.
+    // For production hardening, consider Firebase Anonymous Auth, App Check,
+    // and/or server-side score submission via Cloud Functions.
+    match /scores/{scoreId} {
+      // 순위표는 한 번에 50줄까지만 읽기 허용 (무료 사용량 보호)
+      allow get: if true;
+      allow list: if request.query.limit <= 50;
+      allow create: if isValidScoreEntry(incoming());
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // Default Deny
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
