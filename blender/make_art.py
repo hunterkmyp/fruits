@@ -5,7 +5,7 @@
 import bpy, sys, os, math, random
 from mathutils import Vector, Matrix, noise
 A = sys.argv[sys.argv.index("--") + 1:]
-OUT = A[0]; MODE = A[1] if len(A) > 1 else "fruits"; ONLY = [int(a) for a in A[2:]]
+OUT = os.path.abspath(A[0]); MODE = A[1] if len(A) > 1 else "fruits"; ONLY = [int(a) for a in A[2:]]
 WOOD = r"D:\Data\Assets\polyhaven\textures"
 os.makedirs(OUT, exist_ok=True)
 
@@ -139,137 +139,200 @@ def dimple(v, depth, width, bot=0.0):
     elif bot: r.z += bot * math.exp(-(k / width) ** 2)
     return r
 
-# ---------------------------------------------------------------- 과일
+# ---------------------------------------------------------------- 얼굴 자리 (카메라에서 본 좌표: u 오른쪽, v 위)
+CD = Vector((0, -8, 1.9)).normalized(); CR = Vector((1, 0, 0)); CU = CR.cross(-CD).normalized()
+SKIN = {}   # 지금 만드는 과일의 볼 색 · 위치
+# 과일별: ink 눈·입 색, glow 눈 아래쪽 빛, blush 볼 색, e 눈 크기, x 눈 간격, v 얼굴 높이, mouth 평소 입
+LOOK = [
+    dict(ink="#3d0713", glow="#a3203f", blush="#f2476c", e=.185, x=.36, v=-.12, mouth="o"),
+    dict(ink="#4a0a18", glow="#b52a48", blush="#ff8790", e=.172, x=.35, v=-.06, mouth="w", lash=1),
+    dict(ink="#26104d", glow="#7443c4", blush="#e58af0", e=.158, x=.30, v=-.14, mouth="smile"),
+    dict(ink="#4f2005", glow="#b8590f", blush="#ff7440", e=.165, x=.38, v=-.12, mouth="w"),
+    dict(ink="#4a1606", glow="#b0431a", blush="#ff5136", e=.162, x=.40, v=-.16, mouth="smile", brow=1),
+    dict(ink="#450a10", glow="#ab2a30", blush="#ff7a70", e=.160, x=.37, v=-.12, mouth="open"),
+    dict(ink="#472a0a", glow="#a4691f", blush="#ff9a52", e=.155, x=.38, v=-.12, mouth="smile"),
+    dict(ink="#571a2a", glow="#c25370", blush="#ff5f86", e=.158, x=.37, v=-.14, mouth="w", lash=1),
+    dict(ink="#4a2705", glow="#ad6c10", blush="#ff8a3c", e=.155, x=.35, v=-.12, mouth="open"),
+    dict(ink="#25400f", glow="#5b8f2c", blush="#ffa08c", e=.155, x=.38, v=-.12, mouth="smile", zen=1),
+    dict(ink="#0f3018", glow="#2f8a45", blush="#ff8f80", e=.155, x=.38, v=-.16, mouth="open"),
+]
+
+def skin(m, c, blush=True):
+    """바탕색 c 에 볼 홍조를 스며들게 함"""
+    if not blush or not SKIN: m.col(c); return m
+    g = m.n("ShaderNodeNewGeometry").outputs["Position"]
+    def dot(v):
+        x = m.n("ShaderNodeVectorMath", operation="DOT_PRODUCT"); m.l(g, x.inputs[0]); x.inputs[1].default_value = v; return x.outputs["Value"]
+    u = m.math("ABSOLUTE", dot(CR), 0); v = dot(CU); L = SKIN
+    a = m.math("DIVIDE", m.math("SUBTRACT", u, L["x"] + L["e"] * 1.35), .19); b = m.math("DIVIDE", m.math("SUBTRACT", v, L["v"] - L["e"] * 1.35), .125)
+    d = m.math("ADD", m.math("MULTIPLY", a, a), m.math("MULTIPLY", b, b)); k = m.math("MULTIPLY", m.math("EXPONENT", m.math("MULTIPLY", d, -1.0), 0), .85)
+    if isinstance(c, str): x = m.n("ShaderNodeRGB"); x.outputs[0].default_value = lin(c); c = x.outputs[0]
+    m.col(m.mix(k, c, L["blush"])); return m
+
+def clear(m, fac, r0=.5, r1=.85):
+    """얼굴 둘레에서 무늬를 지움"""
+    if not SKIN: return fac
+    g = m.n("ShaderNodeNewGeometry").outputs["Position"]
+    def dot(v):
+        x = m.n("ShaderNodeVectorMath", operation="DOT_PRODUCT"); m.l(g, x.inputs[0]); x.inputs[1].default_value = v; return x.outputs["Value"]
+    a = m.math("DIVIDE", dot(CR), 1.25); b = m.math("DIVIDE", m.math("SUBTRACT", dot(CU), SKIN["v"] - .06), .8)
+    d = m.math("SQRT", m.math("ADD", m.math("MULTIPLY", a, a), m.math("MULTIPLY", b, b)), 0)
+    r = m.n("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP"); r.inputs[1].default_value = r0; r.inputs[2].default_value = r1; m.l(d, r.inputs[0])
+    front = m.math("GREATER_THAN", dot(CD), 0); keep = m.math("SUBTRACT", 1, m.math("MULTIPLY", front, m.math("SUBTRACT", 1, r.outputs[0])))
+    return m.math("MULTIPLY", fac, keep)
+
+def soft(): return M(.55, .22)      # 말랑한 피부
+
+# ---------------------------------------------------------------- 과일 (말랑한 인형 느낌: 둥근 몸, 단순한 무늬, 통통한 잎)
+G1, G2 = "#58b04a", "#8fd666"
+def cleaf(L=.5, W=.24, a=G1, b=G2, bend=.25): m = M(.6, .15); m.col(m.ramp(m.axis(0, 0, L), [(0, a), (1, b)])); return leaf(L, W, m, bend, .12, thick=.1)
+
 def cherry():
-    m = M(.16, .15, .6); m.col(m.ramp(m.axis(2), [(.1, "#8c0626"), (.75, "#d3123a")]))
-    ball(lambda v: dimple(Vector((v.x * 1.0, v.y, v.z * .97)), .2, .32), m)
-    tube([(0, 0, .72), (.06, 0, 1.0), (.3, 0, 1.36)], (.05, .04, .065), stemm("#6d8f2d"))
-    place(leaf(.72, .23, green(), .35), (.12, -.05, 1.1), z=-.15, y=-.05, x=1.0)
+    m = soft(); skin(m, m.ramp(m.axis(2), [(.0, "#b30f3c"), (.9, "#d92a58")])); ball(lambda v: dimple(Vector((v.x * 1.01, v.y, v.z * .96)), .16, .34), m)
+    tube([(0, 0, .72), (.05, 0, 1.0), (.24, 0, 1.32)], (.07, .06, .085), M(.6).flat("#79b04a")); place(cleaf(.6), (.1, -.05, 1.08), z=-.15, y=-.1, x=1.0)
 
 def strawberry():
-    m = M(.25, .15, .5); m.col(m.ramp(m.axis(2), [(.05, "#d3122e"), (.72, "#f5334a"), (.97, "#ff8f86")]))
+    m = soft(); skin(m, m.ramp(m.axis(2), [(.0, "#f5304f"), (.65, "#ff5a6e"), (.98, "#ff9d9a")]))
     def f(v):
-        t = (v.z + 1) / 2; k = .74 + .36 * math.sin(min(1, t * 1.15) * math.pi * .56) - .06 * max(0, t - .8) * 5
-        return Vector((v.x * k, v.y * k, v.z * 1.0 - .02))
-    body = ball(f, m)
-    sm = M(.35).flat("#ffd76a"); ga = math.pi * (3 - math.sqrt(5)); N = 120
+        t = (v.z + 1) / 2; k = .8 + .27 * math.sin(min(1, t * 1.15) * math.pi * .56) - .05 * max(0, t - .8) * 5
+        return Vector((v.x * k, v.y * k, v.z * .97))
+    ball(f, m); sm = M(.5).flat("#ffe08a"); ga = math.pi * (3 - math.sqrt(5)); N = 62
     for i in range(N):
-        z = 1 - 2 * (i + .5) / N
-        if z > .8: continue
-        q = math.sqrt(1 - z * z); v = Vector((q * math.cos(i * ga), q * math.sin(i * ga), z)); p = f(v)
-        o = ball(lambda u: Vector((u.x * .03, u.y * .018, u.z * .05)), sm, 12)
-        nrm = Vector((v.x, v.y, v.z * .7 - .25)).normalized()
-        o.matrix_world = Matrix.Translation(p * .995) @ nrm.to_track_quat("Y", "Z").to_matrix().to_4x4()
-    g = green("#3f9330", "#70bd3f")
-    for i in range(9):
-        place(leaf(.7, .19, g, .42, .1, thick=.05), (0, 0, 1.03), z=i * math.tau / 9 + .2, y=.02 + .07 * (i % 2))
-    tube([(0, 0, .9), (.03, 0, 1.1), (.12, 0, 1.22)], (.05, .05, .06), g)
+        z = 1 - 2 * (i + .5) / N; q = math.sqrt(1 - z * z); v = Vector((q * math.cos(i * ga), q * math.sin(i * ga), z)); p = f(v)
+        if z > .72 or (p.dot(CD) > 0 and (p.dot(CR) / .72) ** 2 + ((p.dot(CU) + .12) / .36) ** 2 < 1): continue
+        o = ball(lambda u: Vector((u.x * .04, u.y * .02, u.z * .06)), sm, 16); o.matrix_world = Matrix.Translation(p * .995) @ Vector((v.x, v.y, v.z * .7 - .2)).normalized().to_track_quat("Y", "Z").to_matrix().to_4x4()
+    for i in range(6): place(cleaf(.62, .27, bend=.5), (0, 0, .97), z=i * math.tau / 6 + .26, y=.05)
+    tube([(0, 0, .88), (.02, 0, 1.08), (.08, 0, 1.2)], (.08, .075, .09), M(.6).flat("#79b04a"))
 
 def grape():
-    m = M(.2, .2, .4); m.col(m.ramp(m.axis(2), [(.1, "#5b2a9c"), (.85, "#9a5be0")]))
-    mats = []
-    for c in (("#54279a", "#8b4fd6"), ("#6733b0", "#a468ea"), ("#4a2289", "#7d45c8")):
-        x = M(.18, .2, .4); x.col(x.ramp(x.axis(2), [(.15, c[0]), (.85, c[1])])); mats.append(x)
-    ga = math.pi * (3 - math.sqrt(5)); N = 34; random.seed(3)
+    ga = math.pi * (3 - math.sqrt(5)); N = 26; mats = []
+    for c in (("#8250d6", "#a877f0"), ("#8f5de2", "#b98cf7"), ("#7747c9", "#9f6de8")): x = soft(); x.col(x.ramp(x.axis(2), [(.1, c[0]), (.9, c[1])])); mats.append(x)
     for i in range(N):
-        z = 1 - 2 * (i + .5) / N; q = math.sqrt(1 - z * z)
-        o = ball(None, mats[i % 3], 40, 1); o.scale = (.345,) * 3
-        o.location = Vector((q * math.cos(i * ga), q * math.sin(i * ga), z)) * .66
-    ball(None, mats[2], 32, .6)
-    tube([(0, 0, .8), (.02, 0, 1.08), (.16, 0, 1.3)], (.06, .05, .07), stemm("#8a6a35"))
-    for s in (-1, 1): place(leaf(.72, .3, green(), .4), (.02, -.2, .98), z=(-.25 if s > 0 else math.pi + .25), y=-.1, x=.75 * s)
-
-def orange_like(cols, squash, bump):
-    m = M(.35, .15, .25); m.col(m.ramp(m.axis(2), cols))
-    if bump:
-        v = m.n("ShaderNodeTexVoronoi"); v.inputs["Scale"].default_value = 17; m.l(m.co, v.inputs["Vector"]); m.bump(v.outputs[0], .22, .03)
-    return m
+        z = 1 - 2 * (i + .5) / N; q = math.sqrt(1 - z * z); o = ball(None, mats[i % 3], 48); o.scale = (.36,) * 3; o.location = Vector((q * math.cos(i * ga), q * math.sin(i * ga), z)) * .65
+    ball(None, mats[2], 32, .62)
+    m = soft(); skin(m, m.ramp(m.axis(2), [(.1, "#9766e8"), (.9, "#bd92fa")])); o = ball(lambda v: Vector((v.x * 1.06, v.y, v.z * .94)), m); o.scale = (.7,) * 3; o.location = CD * .5 + CU * SKIN.get("v", 0) * .9   # 얼굴이 되는 큰 알
+    tube([(0, 0, .8), (.02, 0, 1.08), (.12, 0, 1.26)], (.08, .07, .09), stemm("#a07a48"))
+    for s in (-1, 1): place(cleaf(.62, .3), (.02, -.15, .98), z=(-.25 if s > 0 else math.pi + .25), y=-.1, x=.75 * s)
 
 def tangerine():
-    m = orange_like([(.1, "#f07a08"), (.8, "#ffa31f")], .9, True)
-    ball(lambda v: dimple(Vector((v.x * 1.02, v.y * 1.02, v.z * .93)), .1, .28, .05), m)
-    g = green("#3f8f33", "#5fae3c")
-    for i in range(5): place(leaf(.2, .07, g, .3), (0, 0, .86), z=i * math.tau / 5)
-    tube([(0, 0, .82), (0, 0, .95)], (.05, .05), stemm("#5d8a35"))
-    place(leaf(.78, .26, green("#3c8a30", "#66b23c"), .3), (.04, -.05, .9), z=-.2, y=-.3, x=.85)
+    m = soft(); skin(m, m.ramp(m.axis(2), [(.0, "#ff9420"), (.9, "#ffb547")])); v = m.n("ShaderNodeTexVoronoi"); v.inputs["Scale"].default_value = 9; m.l(m.co, v.inputs["Vector"]); m.bump(clear(m, v.outputs[0]), .1, .03)
+    ball(lambda v: dimple(Vector((v.x * 1.03, v.y * 1.02, v.z * .93)), .09, .3), m)
+    tube([(0, 0, .8), (0, 0, .98)], (.08, .09), M(.6).flat("#79b04a")); place(cleaf(.66, .28), (.05, -.05, .92), z=-.2, y=-.3, x=.85)
 
 def persimmon():
-    m = M(.22, .15, .5); m.col(m.ramp(m.axis(2), [(.05, "#e2470c"), (.85, "#ff7a1c")]))
+    m = soft(); skin(m, m.ramp(m.axis(2), [(.0, "#f9651f"), (.9, "#ff8a3d")]))
     def f(v):
-        a = math.atan2(v.y, v.x); k = 1 + .035 * math.cos(4 * a) * (1 - v.z * v.z); return dimple(Vector((v.x * 1.03 * k, v.y * 1.03 * k, v.z * .9)), .1, .4)
+        a = math.atan2(v.y, v.x); k = 1 + .03 * math.cos(4 * a) * (1 - v.z * v.z); return dimple(Vector((v.x * 1.04 * k, v.y * 1.04 * k, v.z * .9)), .08, .4)
     ball(f, m)
-    g = green("#5d8b34", "#8fb54a")
-    for i in range(4): place(leaf(.72, .34, g, .3, -.1, tip=.4, thick=.05), (0, 0, .87), z=i * math.tau / 4 + math.pi / 4 + .15, y=.0)
-    tube([(0, 0, .8), (0, 0, 1.0)], (.1, .07), stemm("#6f5a2a"))
+    for i in range(4): place(cleaf(.62, .34, "#7ab356", "#a5d47a", .32), (0, 0, .89), z=i * math.tau / 4 + math.pi / 4)
+    tube([(0, 0, .82), (0, 0, 1.04)], (.12, .1), stemm("#a07a48"))
 
 def apple():
-    m = M(.16, .1, .7); n = m.noise(3, 4, m.map((5, 5, .7)))
-    base = m.ramp(n, [(.35, "#c4101f"), (.62, "#e92f36"), (.78, "#ff7a4d")])
-    top = m.axis(2, .55, .98); m.col(m.mix(m.math("MULTIPLY", top, .75), base, "#ffc45c"))
+    m = soft(); skin(m, m.ramp(m.axis(2), [(.0, "#e4303c"), (.62, "#f4484c"), (.98, "#ffb066")]))
     def f(v):
-        t = (v.z + 1) / 2; k = .86 + .17 * math.sin(min(1, t * 1.05) * math.pi * .62); return dimple(Vector((v.x * k, v.y * k, v.z * .97)), .26, .3, .1)
-    ball(f, m)
-    tube([(0, 0, .66), (.03, 0, .95), (.13, 0, 1.24)], (.045, .04, .065), stemm())
-    place(leaf(.66, .23, green(), .3), (.06, -.05, .98), z=-.2, y=-.25, x=.9)
+        t = (v.z + 1) / 2; k = .9 + .12 * math.sin(min(1, t * 1.05) * math.pi * .62); return dimple(Vector((v.x * k, v.y * k, v.z * .97)), .24, .32, .08)
+    ball(f, m); tube([(0, 0, .66), (.03, 0, .95), (.11, 0, 1.2)], (.065, .06, .085), stemm("#a07a48")); place(cleaf(.58, .27), (.07, -.05, .98), z=-.2, y=-.25, x=.9)
 
 def pear():
-    m = M(.4, .12, .2); v = m.n("ShaderNodeTexVoronoi"); v.inputs["Scale"].default_value = 13; m.l(m.co, v.inputs["Vector"])
-    base = m.ramp(m.axis(2), [(.1, "#d59a3a"), (.9, "#f0c364")])
-    sp = m.ramp(v.outputs[0], [(.09, "#ffffff"), (.17, "#000000")]); m.col(m.mix(sp, base, "#fbe7ae"))
-    ball(lambda v: dimple(Vector((v.x * 1.01, v.y * 1.01, v.z * .95)), .2, .26, .08), m)
-    tube([(0, 0, .7), (-.02, 0, 1.0), (-.12, 0, 1.3)], (.055, .045, .075), stemm("#6b4a22"))
+    m = soft(); v = m.n("ShaderNodeTexVoronoi"); v.inputs["Scale"].default_value = 7; m.l(m.co, v.inputs["Vector"]); sp = m.ramp(v.outputs[0], [(.09, "#ffffff"), (.13, "#000000")])
+    skin(m, m.mix(clear(m, sp), m.ramp(m.axis(2), [(.0, "#f0b850"), (.9, "#ffd67e")]), "#fff0c2"))
+    ball(lambda v: dimple(Vector((v.x * 1.02, v.y * 1.01, v.z * .95)), .18, .3), m); tube([(0, 0, .7), (-.02, 0, .98), (-.1, 0, 1.24)], (.07, .065, .095), stemm("#a07a48")); place(cleaf(.5, .24), (0, -.05, 1.0), z=-.1, y=-.3, x=.9)
 
 def peach():
-    m = M(.55, .25); n = m.noise(1.6, 3)
-    a = m.math("ADD", m.math("MULTIPLY", n, .8), m.math("MULTIPLY", m.axis(2), .45))
-    m.col(m.ramp(a, [(.4, "#ff7d92"), (.62, "#ffa7a8"), (.85, "#ffd9b0")]))
-    m.b.inputs["Sheen Weight"].default_value = .35
+    m = soft(); a = m.math("ADD", m.axis(2), m.math("MULTIPLY", m.math("SUBTRACT", m.noise(1.2, 1), .5), .35)); skin(m, m.ramp(a, [(.1, "#ff8fa6"), (.5, "#ffb3b8"), (.95, "#ffdcc0")])); m.b.inputs["Sheen Weight"].default_value = .3
     def f(v):
-        p = dimple(Vector((v.x * 1.01, v.y, v.z * .98)), .18, .28); 
-        if v.y < 0 or v.z > .5: 
-            x = v.x + .42 * (1 - max(0, v.z)) ; p *= 1 - .055 * math.exp(-(x / .055) ** 2) * min(1, max(0, v.z + .75) * 1.6)
-        return p
-    ball(f, m, 256)
-    tube([(0, 0, .75), (0, 0, .98)], (.05, .06), stemm())
-    for s in (-1, 1): place(leaf(.8, .22, green("#4b9a38", "#86c84e"), .35), (.02 * s, -.08, .92), z=(-.2 if s > 0 else math.pi + .2), y=-.28, x=.9 * s)
+        p = dimple(Vector((v.x * 1.02, v.y, v.z * .97)), .2, .3); x = v.x; return p * (1 - .06 * math.exp(-(x / .1) ** 2) * max(0, min(1, (v.z - .42) * 3)))
+    ball(f, m, 192); tube([(0, 0, .7), (0, 0, .98)], (.07, .08), stemm("#a07a48"))
+    for s in (-1, 1): place(cleaf(.62, .26), (.02 * s, -.08, .92), z=(-.2 if s > 0 else math.pi + .2), y=-.28, x=.9 * s)
 
 def pineapple():
-    m = M(.4, .1, .2); m.col(m.ramp(m.axis(2), [(.1, "#e08a12"), (.85, "#ffc72e")]))
-    ball(lambda v: Vector((v.x * .9, v.y * .9, v.z * .96)), m)
-    pm = M(.35, .1, .3); pm.col(pm.ramp(pm.axis(1, -1.3, .6), [(.05, "#8a5410"), (.35, "#f0a51c"), (1, "#ffd94d")]))
-    rows = 9
-    for r in range(rows):
-        la = -1.2 + 2.4 * r / (rows - 1); c = max(4, round(15 * math.cos(la)))
-        for i in range(c):
-            a = (i + .5 * (r % 2)) * math.tau / c; v = Vector((math.cos(la) * math.cos(a), math.cos(la) * math.sin(a), math.sin(la)))
-            def d(u):
-                q = abs(u.x) + abs(u.z); k = 1 / max(.001, (abs(u.x) ** 1.35 + abs(u.z) ** 1.35) ** (1 / 1.35)) * math.hypot(u.x, u.z) if q > .001 else 1
-                return Vector((u.x * k * .215, u.y * .11, u.z * k * .2))
-            o = ball(d, pm, 24)
-            o.matrix_world = Matrix.Translation(Vector((v.x * .9, v.y * .9, v.z * .95))) @ v.to_track_quat("-Y", "Z").to_matrix().to_4x4()
-    g = green("#3a8a3a", "#78bb4a")
-    for ring, (c, L, t) in enumerate(((9, .55, -.35), (8, .6, -.75), (6, .62, -1.1), (3, .6, -1.4))):
-        for i in range(c): place(leaf(L, .12, g, -.15 if ring < 2 else .05, .5), (0, 0, .84), z=(i + ring * .5) * math.tau / c, y=t)
+    m = soft(); x = m.n("ShaderNodeSeparateXYZ"); m.l(m.co, x.inputs[0]); an = m.math("ARCTAN2", x.outputs[0], m.math("MULTIPLY", x.outputs[1], -1)); h = m.math("MULTIPLY", m.math("ARCSINE", m.math("DIVIDE", x.outputs[2], .97), 0), 1.25)
+    def line(w): return m.math("ABSOLUTE", m.math("SINE", m.math("MULTIPLY", w, 4), 0), 0)
+    q = m.math("MINIMUM", line(m.math("ADD", an, h)), line(m.math("SUBTRACT", an, h))); g = m.ramp(q, [(.0, "#ffffff"), (.3, "#000000")]); g = clear(m, g)
+    skin(m, m.mix(m.math("MULTIPLY", g, .75), m.ramp(m.axis(2), [(.0, "#ffbb2b"), (.9, "#ffdb5c")]), "#eb9420")); m.bump(m.math("MULTIPLY", g, -1), .55, .09)
+    ball(lambda v: Vector((v.x * .98, v.y * .98, v.z * .97)), m)
+    for ring, (c, L, t) in enumerate(((7, .5, -.35), (6, .56, -.8), (3, .56, -1.3))):
+        for i in range(c): place(cleaf(L, .17, bend=.0 if ring < 2 else .05), (0, 0, .86), z=(i + ring * .5) * math.tau / c + .2, y=t)
 
 def melon():
-    m = M(.5, .1); v = m.n("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE"); v.inputs["Scale"].default_value = 5.2
-    w = m.n("ShaderNodeVectorMath", operation="ADD"); nn = m.n("ShaderNodeTexNoise"); nn.inputs["Scale"].default_value = 5; m.l(m.co, nn.inputs["Vector"])
-    s = m.n("ShaderNodeVectorMath", operation="SCALE"); s.inputs["Scale"].default_value = .16; m.l(nn.outputs[1], s.inputs[0]); m.l(m.co, w.inputs[0]); m.l(s.outputs[0], w.inputs[1]); m.l(w.outputs[0], v.inputs["Vector"])
-    net = m.ramp(v.outputs[0], [(.035, "#ffffff"), (.085, "#000000")])
-    m.col(m.mix(net, m.ramp(m.axis(2), [(.1, "#7dbb52"), (.9, "#a9d86e")]), "#f1f3cf")); m.bump(net, .5, .04)
-    ball(lambda v: dimple(Vector((v.x, v.y, v.z * .98)), .06, .3), m)
-    s = stemm("#7f9a4a"); tube([(0, 0, .85), (0, 0, 1.14)], (.07, .06), s); tube([(-.3, 0, 1.2), (0, 0, 1.13), (.3, 0, 1.2)], (.06, .055, .06), s)
+    m = soft(); v = m.n("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE"); v.inputs["Scale"].default_value = 2.7; m.l(m.co, v.inputs["Vector"])
+    net = clear(m, m.ramp(v.outputs[0], [(.03, "#ffffff"), (.065, "#000000")]), .55, .8); skin(m, m.mix(net, m.ramp(m.axis(2), [(.0, "#a5d86c"), (.9, "#c8ee93")]), "#f6fadb")); m.bump(net, .35, .05)
+    ball(lambda v: dimple(Vector((v.x, v.y, v.z * .98)), .06, .3), m); s = M(.6).flat("#8fbf5c")
+    tube([(0, 0, .85), (0, 0, 1.14)], (.09, .08), s); tube([(-.26, 0, 1.2), (0, 0, 1.13), (.26, 0, 1.2)], (.09, .075, .09), s)
 
 def watermelon():
-    m = M(.22, .05, .5)
-    # 세로 줄무늬: 각도 + 잡음
-    x = m.n("ShaderNodeSeparateXYZ"); m.l(m.co, x.inputs[0]); a = m.math("ARCTAN2", x.outputs[0], m.math("MULTIPLY", x.outputs[1], -1))
-    a = m.math("ADD", a, m.math("MULTIPLY", m.math("SUBTRACT", m.noise(4.5, 5), .5), .55))
-    s = m.math("SINE", m.math("MULTIPLY", a, 9), 0); s = m.math("ADD", m.math("MULTIPLY", s, .5), .5)
-    m.col(m.ramp(s, [(.0, "#0f5a2c"), (.42, "#15703a"), (.6, "#5fc04e"), (1, "#86d95f")]))
-    ball(lambda v: dimple(Vector((v.x * 1.0, v.y, v.z * .98)), .07, .25), m)
-    tube([(0, 0, .86), (.03, 0, 1.08), (.2, 0, 1.2), (.24, 0, 1.08)], (.075, .055, .05, .045), stemm("#6f9a3a"))
+    m = soft(); x = m.n("ShaderNodeSeparateXYZ"); m.l(m.co, x.inputs[0]); a = m.math("ARCTAN2", x.outputs[0], m.math("MULTIPLY", x.outputs[1], -1))
+    wob = m.math("MULTIPLY", m.math("SINE", m.math("MULTIPLY", x.outputs[2], 13), 0), .07); c = m.math("COSINE", m.math("MULTIPLY", a, 8), 0)
+    # 줄무늬: 얼굴 쪽에서는 앞머리처럼 뾰족하게 끝남
+    k = m.math("ADD", m.math("MULTIPLY", c, .5), m.math("ADD", wob, .5)); w = m.ramp(clear(m, k, .44, .74), [(.5, "#000000"), (.54, "#ffffff")])
+    skin(m, m.mix(w, m.ramp(m.axis(2), [(.0, "#74cc58"), (.9, "#98e274")]), "#2f9a4e"))
+    ball(lambda v: dimple(Vector((v.x * 1.0, v.y, v.z * .98)), .06, .25), m); tube([(0, 0, .86), (.03, 0, 1.08), (.2, 0, 1.2), (.25, 0, 1.07)], (.095, .075, .07, .065), M(.6).flat("#79b04a"))
 
+# ---------------------------------------------------------------- 얼굴: 과일 표면에 붙은 입체
+def hit(u, v):
+    dg = bpy.context.evaluated_depsgraph_get(); ok, p, n, *_ = bpy.context.scene.ray_cast(dg, CR * u + CU * v + CD * 5, -CD)
+    return (p, n) if ok else (CR * u + CU * v, CD.copy())
+
+def lineon(pts, w, mat, lift=.0):
+    q = [hit(*p)[0] + CD * lift for p in pts]; return tube(q, [w] * len(q), mat)
+
+def patch(pts, mat, lift):
+    """(u, v) 테두리를 표면에 붙인 얇은 판"""
+    n = len(pts); cu = sum(p[0] for p in pts) / n; cv = sum(p[1] for p in pts) / n; vs = []; R = 6
+    for r in range(1, R + 1): vs += [hit(cu + (p[0] - cu) * r / R, cv + (p[1] - cv) * r / R)[0] + CD * lift for p in pts]
+    c = len(vs); vs.append(hit(cu, cv)[0] + CD * lift); fs = [(c, i, (i + 1) % n) for i in range(n)]
+    for r in range(R - 1): fs += [(r * n + i, (r + 1) * n + i, (r + 1) * n + (i + 1) % n, r * n + (i + 1) % n) for i in range(n)]
+    me = bpy.data.meshes.new("p"); me.from_pydata(vs, [], fs); return add(me, mat)
+
+def make_face(L, mood):
+    before = set(bpy.data.objects); jobs = []; e, X, V = L["e"], L["x"], L["v"]; w = .021 + e * .08
+    ink = M(.4).flat(L["ink"]); wh = M(.4).flat("#ffffff"); wh.b.inputs["Emission Color"].default_value = (1, 1, 1, 1); wh.b.inputs["Emission Strength"].default_value = .9
+    eye = M(.22); eye.col(eye.ramp(eye.axis(2), [(.08, L["glow"]), (.5, L["ink"])]))
+    kind = {"normal": "zen" if L.get("zen") else "bead", "blink": "zen", "joy": "happy", "worry": "bead", "dizzy": "spin", "held": "bead", "pal": "bead"}[mood]
+    arc = lambda cu, cv, a, b, t0, t1, n=9: [(cu + a * math.cos(t0 + (t1 - t0) * i / (n - 1)), cv + b * math.sin(t0 + (t1 - t0) * i / (n - 1))) for i in range(n)]
+    P = math.pi; todo = []   # 표면 자리를 모두 잰 뒤에 물체를 만듦 (서로 가리지 않게)
+    for s in (-1, 1):
+        if kind == "zen": todo.append(("l", arc(s * X, V + e * .25, e * .95, e * .7, P * 1.1, P * 1.9), w))
+        elif kind == "happy": todo.append(("l", arc(s * X, V - e * .4, e * .95, e * 1.05, P * .92, P * .08), w * 1.1))
+        elif kind == "spin": todo.append(("l", [(s * X + e * 1.15 * i / 26 * math.cos(i * .55 * s), V + e * 1.15 * i / 26 * math.sin(i * .55 * s)) for i in range(27)], w * .8))
+        else:
+            k = {"pal": 1.12, "held": 1.06, "worry": 1.05}.get(mood, 1); p, n = hit(s * X, V); n = (n * .55 + CD * .45).normalized(); a, b, d = e * .92 * k, e * 1.12 * k, e * .34
+            todo.append(("e", p, n, a, b, d))
+            if L.get("lash"): todo.append(("l", [(s * (X + a * .78), V + b * .55), (s * (X + a * 1.12), V + b * .72), (s * (X + a * 1.38), V + b * 1.0)], w * .7))
+        if (L.get("brow") and mood in ("normal", "held", "blink")) or mood == "worry":
+            todo.append(("l", [(s * (X - e * .5), V + e * 1.85), (s * X, V + e * 1.72), (s * (X + e * .5), V + e * 1.45)], w * .75))
+    m = {"normal": L["mouth"], "blink": L["mouth"], "joy": "laugh", "worry": "wave", "dizzy": "o", "held": "open", "pal": "open"}[mood]; y = V - e * .72; z = max(e, .17)
+    if m == "smile": todo.append(("l", arc(0, y + z * .1, z * .55, z * .5, P * 1.08, P * 1.92), w * .9))
+    elif m == "w": todo.append(("l", arc(-z * .36, y, z * .36, z * .42, P, P * 2, 7) + arc(z * .36, y, z * .36, z * .42, P, P * 2, 7)[1:], w * .85))
+    elif m == "wave": todo.append(("l", [(z * (-.7 + 1.4 * i / 12), y - z * .15 + z * .15 * math.sin(i * P / 3)) for i in range(13)], w * .85))
+    elif m == "o": todo.append(("p", arc(0, y - z * .25, z * .3, z * .36, 0, P * 2 * 23 / 24, 24), None))
+    else:
+        a, b = (z * .95, z * 1.25) if m == "laugh" else (z * .62, z * .85); rim = arc(0, y + z * .12, a, b, P, P * 2, 21) + [(a * (1 - 2 * i / 8), y + z * .12 - b * .06 * math.sin(P * i / 8)) for i in range(1, 8)]
+        low = arc(0, y + z * .12, a * .97, b * .97, P * 1.2, P * 1.8, 15); hi = [(low[-1][0] * (1 - 2 * i / 10), low[-1][1] + b * .12 * math.sin(P * i / 10)) for i in range(1, 10)]; todo.append(("p", rim, low + hi))
+    if mood == "worry": p, n = hit(X + e * 1.5, V + e * 2.1); todo.append(("d", p, n))
+    res = []
+    for t in todo:   # 자리 재기
+        if t[0] == "l": res.append(("l", [hit(*q)[0] for q in t[1]], t[2]))
+        elif t[0] == "p": res.append(t)
+        else: res.append(t)
+    dark = M(.6).flat("#7a1428"); tong = M(.5).flat("#ff8090")
+    for t in res:      # 판(입)은 표면을 다시 재므로 먼저
+        if t[0] == "p":
+            ps = [hit(*q)[0] for q in t[1]]; a = patch(t[1], dark, .012); a.hide_set(True)
+            if t[2]: patch(t[2], tong, .02).hide_set(True)
+            tube(ps + ps[:1], [w * .62] * (len(ps) + 1), ink)
+    for t in res:
+        if t[0] == "l": tube(t[1], [t[2]] * len(t[1]), ink)
+        elif t[0] == "e":
+            _, p, n, a, b, d = t; q = Matrix.Translation(p) @ (-n).to_track_quat("Y", "Z").to_matrix().to_4x4(); o = ball(None, eye, 64); o.matrix_world = q @ Matrix.Diagonal((a, d, b, 1))
+            big = mood in ("pal", "held")
+            for u, v, r in ((-.3, .4, .42 if big else .34), (.34, -.36, .2 if big else .15)) + (((-.42, -.4, .12),) if mood in ("worry", "pal") else ()):
+                y0 = -d * math.sqrt(1 - u * u - v * v) - .001; c = ball(None, wh, 24); c.matrix_world = q @ Matrix.Translation((u * a, y0, v * b)) @ Matrix.Diagonal((r * a, .012, r * a * 1.1, 1))
+        elif t[0] == "d":
+            dm = M(.15, 0, .5).flat("#8fdcff"); o = ball(lambda v: Vector((v.x * (1 - .55 * max(0, v.z)) , v.y, v.z * (1.45 if v.z > 0 else 1))), dm, 32); o.matrix_world = Matrix.Translation(t[1] + CD * .02) @ Matrix.Diagonal((.075, .05, .085, 1))
+    return [o for o in bpy.data.objects if o not in before]
+
+MOODS = ["normal", "joy", "worry", "dizzy", "held", "pal", "blink"]
 FR = [cherry, strawberry, grape, tangerine, persimmon, apple, pear, peach, pineapple, melon, watermelon]
 
 def cam(loc, tgt, ortho=None, lens=50):
@@ -286,10 +349,13 @@ def shoot(name, w, h, transparent=True):
 def do_fruits():
     for i, f in enumerate(FR):
         if ONLY and i not in ONLY: continue
-        reset(); f(); world("#ffffff", .62)
-        area((0, -6, 3.2), (0, 0, 0), 5, 275, spec=.12); area((0, -3, -5), (0, 0, 0), 5, 55, "#ffe9d0", 0)
-        # 살짝 위에서 내려다봄 → 꼭지가 보임
-        cam((0, -8, 1.9), (0, 0, 0), 3); shoot(f"fruit_{i}.png", 640, 640)
+        s = reset(); SKIN.clear(); SKIN.update(LOOK[i]); f(); world("#ffffff", .66)
+        area((0, -6, 4.2), (0, 0, 0), 6, 270, "#fff6ec", 0); area((0, -3, -5), (0, 0, 0), 5, 70, "#ffe3d6", 0)
+        cam((0, -8, 1.9), (0, 0, 0), 3); bpy.context.view_layer.update(); shoot(f"fruit_{i}.png", 640, 640)   # 얼굴 없는 몸 (볼 홍조 포함)
+        for m in MOODS:
+            obs = make_face(LOOK[i], m); shoot(f"face_{i}_{m}.png", 640, 640)
+            for o in obs: bpy.data.objects.remove(o)
+            bpy.context.view_layer.update()
 
 def tex(name, scale=1.0, tint=None, rot=0, rough=.75, k=1.0):
     d = os.path.join(WOOD, name, "textures"); m = M(rough)
@@ -349,6 +415,7 @@ def do_stall():
     box(-16, 16, 4, 4.2, -4, 12, tile, 0)
     w = tex("plywood", .5, "#ffe3b8", 0, k=1.9); protos = []
     # 과일 원본(저해상도 묶음)
+    SKIN.clear()
     for f in FR:
         before = set(bpy.data.objects); f(); obs = [o for o in bpy.data.objects if o not in before]
         c = bpy.data.collections.new(f.__name__)

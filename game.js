@@ -4,7 +4,7 @@
 const TIERS = [
   { name: "체리", r: 15, pts: 2, juice: ["#d3123a", "#8c0626"] },
   { name: "딸기", r: 20, pts: 4, juice: ["#f5334a", "#ffd76a"] },
-  { name: "포도", r: 25, pts: 8, juice: ["#8b4fd6", "#c9a2f5"], light: 1 },
+  { name: "포도", r: 25, pts: 8, juice: ["#8b4fd6", "#c9a2f5"] },
   { name: "귤", r: 31, pts: 16, juice: ["#ffa31f", "#ffd08a"] },
   { name: "감", r: 37, pts: 24, juice: ["#ff7a1c", "#ffb072"] },
   { name: "사과", r: 44, pts: 36, juice: ["#e92f36", "#fff0c9"] },
@@ -12,7 +12,7 @@ const TIERS = [
   { name: "복숭아", r: 58, pts: 70, juice: ["#ff9aa3", "#ffe3c4"] },
   { name: "파인애플", r: 66, pts: 96, juice: ["#ffc72e", "#fff1a3"] },
   { name: "멜론", r: 74, pts: 128, juice: ["#a9d86e", "#f0f6c0"] },
-  { name: "수박", r: 84, pts: 200, juice: ["#ff4b55", "#5fc04e"], light: 1 }
+  { name: "수박", r: 84, pts: 200, juice: ["#ff4b55", "#5fc04e"] }
 ];
 const TOP = TIERS.length - 1, SPAWN = 5;            // 체리~감까지만 떨어뜨림
 const W = 420, H = 580, LINE = 92, DROP_Y = 46, LIMIT = 3; // 경계선 위에 3초 머물면 끝
@@ -128,7 +128,7 @@ const pop = (x, y, s, z, c = "#fff") => pops.push({ x: Math.max(60, Math.min(W -
 
 /* ---------- 그리기 ---------- */
 const cv = $("cv"); let ctx = cv.getContext("2d");
-const img = {}; let ready = false, scale = 1, sprites = [], dark = [], shadeImg;
+const img = {}; let ready = false, scale = 1, sprites = [], faces = [], dark = [], shadeImg;
 const load = (k, src) => new Promise(ok => { const i = new Image(); i.onload = i.onerror = () => ok(); i.src = src; img[k] = i; });
 function layout() {
   const tall = innerWidth / innerHeight < .82; document.body.classList.toggle("tall", tall);
@@ -140,90 +140,27 @@ function layout() {
   const k = Math.max(.2, Math.min(w / VW, h / VH)), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   cv.style.width = VW * k + "px"; cv.style.height = VH * k + "px"; cv.width = Math.round(VW * k * dpr); cv.height = Math.round(VH * k * dpr); scale = cv.width / VW;
   // 과일 그림을 화면 크기에 맞춰 미리 줄여 둠
+  faces = TIERS.map((t, i) => { const m = img["f" + i], c = document.createElement("canvas"); if (!m.naturalWidth) return c; const w = Math.ceil(t.r * 1.04 * FB.w * scale) + 1; c.width = w * FB.n; c.height = Math.ceil(w * FB.h / FB.w); const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; const q = m.naturalWidth / FB.n; for (let j = 0; j < FB.n; j++) x.drawImage(m, j * q, 0, q, m.naturalHeight, j * w, 0, w, c.height); return c; });
   sprites = TIERS.map((t, i) => { const n = Math.ceil(t.r * 3.12 * scale), c = document.createElement("canvas"); c.width = c.height = n; const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; if (img[i].naturalWidth) x.drawImage(img[i], 0, 0, n, n); return c; });
   dark = sprites.map(s => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); x.drawImage(s, 0, 0, 128, 128); x.globalCompositeOperation = "source-in"; x.fillRect(0, 0, 128, 128); return c; });
   shadeImg = document.createElement("canvas"); shadeImg.width = shadeImg.height = 256; const q = shadeImg.getContext("2d");
-  let r = q.createRadialGradient(100, 84, 40, 128, 128, 128); r.addColorStop(0, "rgba(40,10,40,0)"); r.addColorStop(.62, "rgba(40,10,40,0)"); r.addColorStop(.97, "rgba(40,10,40,.26)"); r.addColorStop(1, "rgba(40,10,40,0)");
+  let r = q.createRadialGradient(100, 84, 40, 128, 128, 128); r.addColorStop(0, "rgba(40,10,40,0)"); r.addColorStop(.62, "rgba(40,10,40,0)"); r.addColorStop(.97, "rgba(60,15,40,.17)"); r.addColorStop(1, "rgba(40,10,40,0)");
   q.fillStyle = r; q.fillRect(0, 0, 256, 256);
-  q.translate(84, 66); q.rotate(-.6); q.scale(1.5, 1); r = q.createRadialGradient(0, 0, 2, 0, 0, 26); r.addColorStop(0, "rgba(255,255,255,.85)"); r.addColorStop(.45, "rgba(255,255,255,.5)"); r.addColorStop(1, "rgba(255,255,255,0)"); q.fillStyle = r; q.fillRect(-40, -40, 80, 80);
+  q.translate(66, 48); q.rotate(-.76); q.scale(1.7, .8); r = q.createRadialGradient(0, 0, 1, 0, 0, 20); r.addColorStop(0, "rgba(255,255,255,.6)"); r.addColorStop(.5, "rgba(255,255,255,.3)"); r.addColorStop(1, "rgba(255,255,255,0)"); q.fillStyle = r; q.fillRect(-40, -40, 80, 80);
 }
-/* 얼굴: 과일마다 성격이 다름. m = 0 평소, 1 기쁨, 2 걱정, 3 어질, 4 두근(들려 있을 때), 5 설렘(짝이 가까이) */
-const LOOK = [
-  { glow: "#c4485c", mouth: "o" },                 // 체리: 아기
-  { glow: "#d8567a", mouth: "w", lash: 1 },        // 딸기: 새침한 고양이 입
-  { glow: "#8f66d8", mouth: "smile", lid: .2 },   // 포도: 졸림
-  { glow: "#c9722a", mouth: "w", fang: 1 },        // 귤: 개구쟁이
-  { glow: "#b85a2c", mouth: "wave", brow: -1 },    // 감: 수줍음
-  { glow: "#b8483a", mouth: "tongue" },            // 사과: 메롱
-  { glow: "#a87a2c", mouth: "smile", glasses: 1 }, // 배: 안경 모범생
-  { glow: "#e0688c", mouth: "kiss", lash: 1, heart: 1 }, // 복숭아: 사랑둥이
-  { glow: "#a8741c", mouth: "smirk", brow: 1, fang: 1 }, // 파인애플: 자신만만
-  { glow: "#5e8f3a", mouth: "smile", zen: 1 },     // 멜론: 느긋하게 눈 감음
-  { glow: "#4c9a4a", mouth: "grin", star: 1 }      // 수박: 대장, 활짝
-];
-const INK = "#33150f";
-const oval = (x, y, a, b, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, a, b, 0, 0, 7); ctx.fill(); };
-function heart(x, y, z, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y + z * .9); ctx.bezierCurveTo(x - z * 1.5, y - z * .1, x - z * .75, y - z * 1.1, x, y - z * .35); ctx.bezierCurveTo(x + z * .75, y - z * 1.1, x + z * 1.5, y - z * .1, x, y + z * .9); ctx.fill(); }
-function star4(x, y, z) { ctx.fillStyle = "#fff"; ctx.beginPath(); for (let i = 0; i < 8; i++) { const q = i % 2 ? z * .38 : z, w = i * Math.PI / 4; ctx.lineTo(x + Math.sin(w) * q, y - Math.cos(w) * q); } ctx.fill(); }
-function face(t, r, m, blink, gx = 0, gy = 0) {
-  const F = LOOK[t], small = r < 28 ? 1.18 : 1, er = r * .178 * small, ex = r * .365, lw = Math.max(1.3, r * .05), halo = TIERS[t].light;
-  ctx.save(); ctx.translate(gx * r * .07, r * .07 + gy * r * .06); ctx.scale(1.2, 1.2); ctx.lineCap = ctx.lineJoin = "round";
-  // 볼
-  for (const q of [-1, 1]) {
-    const x = q * r * .6, y = r * .215;
-    if (F.heart) heart(x, y, r * .1, "rgba(255,70,110,.75)");
-    else { oval(x, y, r * .135, r * .085, m === 1 || m === 5 ? "rgba(255,70,100,.7)" : "rgba(255,85,110,.5)"); if (r > 28) { ctx.strokeStyle = "rgba(225,45,80,.6)"; ctx.lineWidth = lw * .55; ctx.beginPath(); for (const d of [-.045, .02]) { ctx.moveTo(x + r * (d + .035), y - r * .035); ctx.lineTo(x + r * d, y + r * .035); } ctx.stroke(); } }
-  }
-  const stroke = f => { if (halo) { ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.lineWidth = lw * 2.7; ctx.beginPath(); f(); ctx.stroke(); } ctx.strokeStyle = INK; ctx.lineWidth = lw * 1.15; ctx.beginPath(); f(); ctx.stroke(); };
-  // 눈
-  const closed = m === 1 ? "happy" : m === 3 ? "spin" : blink ? "line" : F.zen && m === 0 ? "zen" : "";
-  for (const q of [-1, 1]) {
-    const x = q * ex, h = er * 1.22;
-    if (closed === "happy" && t % 3 === 0) stroke(() => { ctx.moveTo(x - q * er * -.8, -er * .75); ctx.lineTo(x - q * er * .75, 0); ctx.lineTo(x - q * er * -.8, er * .75); }); // > <
-    else if (closed === "happy") stroke(() => ctx.arc(x, er * .55, er * .95, Math.PI * 1.08, Math.PI * 1.92));
-    else if (closed === "spin") stroke(() => { for (let i = 0; i <= 22; i++) { const w = i * .62 + clock * 6 * q, z = er * 1.05 * i / 22; ctx.lineTo(x + Math.cos(w) * z, Math.sin(w) * z); } });
-    else if (closed) { stroke(() => ctx.arc(x, -er * .35, er * .9, Math.PI * .12, Math.PI * .88)); if (F.lash || F.zen) stroke(() => { ctx.moveTo(x + q * er * .75, er * .15); ctx.lineTo(x + q * er * 1.2, er * .4); }); }
-    else {
-      const big = m === 5 || m === 4 ? 1.12 : m === 2 ? 1.08 : 1, a = er * big, b = h * big;
-      if (halo) oval(x, 0, a + lw * .8, b + lw * .8, "rgba(255,250,238,.95)");
-      oval(x, 0, a, b, INK);
-      ctx.save(); ctx.beginPath(); ctx.ellipse(x, 0, a * .86, b * .88, 0, 0, 7); ctx.clip(); oval(x, b * .72, a * .95, b * .72, F.glow); oval(x, -b * .02, a * .5, b * .5, INK); ctx.restore(); // 눈망울 아래쪽 빛
-      if (F.star || m === 5) star4(x - a * .26, -b * .34, a * .62); else oval(x - a * .3, -b * .4, a * .38, b * .34, "#fff");
-      oval(x + a * .36, b * .34, a * .19, a * .19, "rgba(255,255,255,.95)");
-      if (m === 2) oval(x - a * .3, b * .5, a * .26, a * .2, "rgba(255,255,255,.9)"); // 글썽
-      if (F.lid && m === 0) { ctx.save(); ctx.beginPath(); ctx.ellipse(x, 0, a + lw * .4, b + lw * .4, 0, 0, 7); ctx.clip(); ctx.fillStyle = "#8a55d2"; ctx.fillRect(x - a * 1.3, -b * 1.3, a * 2.6, b * (.7 + F.lid * 2)); ctx.restore(); ctx.strokeStyle = INK; ctx.lineWidth = lw * 1.3; ctx.beginPath(); ctx.moveTo(x - a * .98, -b * (.6 - F.lid * 2)); ctx.lineTo(x + a * .98, -b * (.6 - F.lid * 2)); ctx.stroke(); }
-      if (F.lash) stroke(() => { ctx.moveTo(x + q * a * .72, -b * .72); ctx.lineTo(x + q * a * 1.35, -b * 1.08); ctx.moveTo(x + q * a * .95, -b * .3); ctx.lineTo(x + q * a * 1.55, -b * .5); });
-    }
-    const bw = m === 2 ? -1 : m === 3 || closed === "happy" ? 0 : F.brow; // 눈썹: 1 당당, -1 울상
-    if (bw) stroke(() => { ctx.moveTo(q * (ex - er * .85), -h * 1.6 + (bw > 0 ? er * .38 : -er * .38)); ctx.lineTo(q * (ex + er * .75), -h * 1.6 + (bw > 0 ? -er * .3 : er * .3)); });
-    if (F.glasses) { ctx.strokeStyle = "#7a3b2a"; ctx.lineWidth = lw * .95; ctx.beginPath(); ctx.arc(x, er * .05, er * 1.62, 0, 7); ctx.stroke(); ctx.fillStyle = "rgba(255,255,255,.16)"; ctx.fill(); }
-  }
-  if (F.glasses) { ctx.beginPath(); ctx.arc(0, er * .15, ex - er * 1.6, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
-  // 입
-  const y = r * .215, open = (w, h, tongue = 1) => {
-    if (halo) { ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.lineWidth = lw * 2.4; ctx.beginPath(); ctx.ellipse(0, y, w, h, 0, 0, Math.PI); ctx.closePath(); ctx.stroke(); }
-    ctx.save(); ctx.beginPath(); ctx.ellipse(0, y, w, h, 0, 0, Math.PI); ctx.closePath(); ctx.fillStyle = "#7d1620"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke(); ctx.clip();
-    if (tongue) oval(0, y + h * .95, w * .62, h * .5, "#ff7d8c"); if (F.fang || F.star) { ctx.fillStyle = "#fff"; if (F.star) ctx.fillRect(-w * .6, y, w * 1.2, h * .22); else { ctx.beginPath(); ctx.moveTo(w * .25, y); ctx.lineTo(w * .65, y); ctx.lineTo(w * .45, y + h * .45); ctx.fill(); } } ctx.restore();
-  };
-  const k = m === 0 ? F.mouth : m === 1 ? "laugh" : m === 2 ? "cry" : m === 3 ? "o" : m === 4 ? (F.star ? "grin" : "o") : "yay";
-  if (k === "laugh") open(r * .2, r * .25); else if (k === "grin") open(r * .19, r * .19); else if (k === "yay") open(r * .14, r * .17);
-  else if (k === "o") { if (halo) oval(0, y + r * .05, r * .1, r * .115, "rgba(255,250,238,.95)"); oval(0, y + r * .05, r * .062 * small, r * .078 * small, "#7d1620"); ctx.strokeStyle = INK; ctx.lineWidth = lw * .7; ctx.stroke(); }
-  else if (k === "cry") stroke(() => { for (let i = 0; i <= 12; i++) ctx.lineTo(r * (-.13 + .26 * i / 12), y + r * .07 + Math.sin(i * 1.57 + clock * 9) * r * .022); });
-  else if (k === "wave") stroke(() => { ctx.moveTo(-r * .1, y + r * .02); ctx.bezierCurveTo(-r * .04, y - r * .05, r * .03, y + r * .1, r * .1, y + r * .02); });
-  else if (k === "kiss") { heart(0, y + r * .03, r * .062, "#d92b56"); }
-  else if (k === "smirk") { stroke(() => { ctx.moveTo(-r * .11, y + r * .03); ctx.quadraticCurveTo(r * .04, y + r * .13, r * .15, y - r * .03); }); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(r * .05, y + r * .07); ctx.lineTo(r * .115, y + r * .035); ctx.lineTo(r * .095, y + r * .13); ctx.fill(); }
-  else if (k === "w") { stroke(() => { ctx.arc(-r * .062, y, r * .062, Math.PI * .95, Math.PI * .02, true); ctx.arc(r * .062, y, r * .062, Math.PI * .98, Math.PI * .05, true); }); if (F.fang) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(r * .035, y + r * .062); ctx.lineTo(r * .09, y + r * .06); ctx.lineTo(r * .063, y + r * .125); ctx.fill(); } }
-  else { if (k === "tongue") { ctx.fillStyle = "#ff7084"; ctx.strokeStyle = INK; ctx.lineWidth = lw * .8; ctx.beginPath(); ctx.ellipse(r * .035, y + r * .085, r * .06, r * .085, -.15, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke(); } stroke(() => ctx.arc(0, y - r * .02, r * .115, Math.PI * .12, Math.PI * .88)); }
-  // 땀방울
-  if (m === 2 && r > 18) { const x = r * .55, z = -r * .38 + (clock * .9 % 1) * r * .14; ctx.fillStyle = "#8fd4ff"; ctx.strokeStyle = "#fff"; ctx.lineWidth = lw * .6; ctx.beginPath(); ctx.moveTo(x, z - r * .15); ctx.quadraticCurveTo(x + r * .13, z + r * .04, x, z + r * .07); ctx.quadraticCurveTo(x - r * .13, z + r * .04, x, z - r * .15); ctx.fill(); ctx.stroke(); }
-  ctx.restore();
+/* 얼굴: Blender 에서 과일 표면에 붙여 렌더한 조각(가장자리는 투명). 한 장에 표정 7개가 가로로 있음
+   m = 0 평소, 1 기쁨, 2 걱정, 3 어질, 4 두근(들려 있을 때), 5 설렘(짝이 가까이), 6 깜빡 */
+const FB = { x: -.92, y: -.56, w: 1.84, h: 1.2, n: 7 }; // 조각 자리 (과일 반지름 = 1)
+function face(t, u, m, blink, gx = 0, gy = 0, src = faces[t]) { // u = 과일 그림에서 반지름 1 의 길이
+  if (!src || !src.width) return; const w = src.width / FB.n, i = blink && (m === 0 || m > 3) ? 6 : m;
+  ctx.drawImage(src, i * w, 0, w, src.height, (FB.x + gx * .05) * u, (FB.y + gy * .045) * u, FB.w * u, FB.h * u);
 }
 function fruit(t, x, y, a, k = 1, m = 0, blink = false, sq = 0, gx = 0, gy = 0) {
   const r = TIERS[t].r * k; if (r < 1) return;
   ctx.save(); ctx.translate(x, y); if (sq > .005) { const w = 1 + sq * Math.cos(clock * 30) * .6; ctx.scale(w, 2 - w); }
   ctx.save(); ctx.rotate(a); const n = r * 3.12; ctx.drawImage(sprites[t], -n / 2, -n / 2, n, n); ctx.restore();
-  const q = t === 1 ? .9 : t === 3 || t === 4 ? .95 : .99; ctx.drawImage(shadeImg, -r * q, -r * q, r * 2 * q, r * 2 * q); // 빛은 굴러도 늘 왼쪽 위
-  const c = Math.cos(a), q2 = Math.sin(a); ctx.rotate(a); face(t, r, m, blink, gx * c + gy * q2, gy * c - gx * q2); ctx.restore();
+  const c = Math.cos(a), q2 = Math.sin(a); ctx.save(); ctx.rotate(a); face(t, n / 3, m, blink, gx * c + gy * q2, gy * c - gx * q2); ctx.restore();
+  const q = t === 1 ? .9 : t === 3 || t === 4 ? .95 : .99; ctx.drawImage(shadeImg, -r * q, -r * q, r * 2 * q, r * 2 * q); ctx.restore(); // 빛은 얼굴 위까지 함께, 굴러도 늘 왼쪽 위
 }
 const bar = (sx, sy, sw, sh) => ctx.drawImage(img.crate, (sx + 40) * 2, (sy + 20) * 2, sw * 2, sh * 2, sx, sy, sw, sh);
 const clampAim = t => { const r = TIERS[t].r + 1; return Math.max(r, Math.min(W - r, aim)); };
@@ -273,7 +210,7 @@ function draw(al, dt) {
 function label(s, x, y, z, c, o = "#2b1a10") { ctx.font = `${z}px DoHyeon, "Malgun Gothic", sans-serif`; ctx.lineWidth = z * .24; ctx.strokeStyle = o; ctx.strokeText(s, x, y); ctx.fillStyle = c; ctx.fillText(s, x, y); }
 function portrait(c, t, m) { // 화면 글자 쪽 그림(다음 과일, 제목)
   const x = c.getContext("2d"), n = c.width, back = ctx, r = n * .325; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, n, n); x.imageSmoothingQuality = "high";
-  x.translate(n / 2, n * .525); x.drawImage(img[t], -r * 1.5, -r * 1.5, r * 3, r * 3); ctx = x; try { face(t, r, m, false); } finally { ctx = back; }
+  x.translate(n / 2, n * .525); x.drawImage(img[t], -r * 1.5, -r * 1.5, r * 3, r * 3); ctx = x; try { face(t, r, m, false, 0, 0, img["f" + t]); } finally { ctx = back; }
 }
 function preview() { if (ready) portrait($("nextImg"), g.next, 0); }
 function plank() { // 앞판에 과일 순서. 이번 판에 만든 과일까지 색이 켜짐
@@ -282,7 +219,7 @@ function plank() { // 앞판에 과일 순서. 이번 판에 만든 과일까지
   for (let i = 0; i <= TOP; i++) {
     const r = R[i], on = i <= seen, b = g.bestT && i === g.best ? Math.max(0, 1 - (clock - g.bestT) / .5) : 0; x += r;
     const n = r * 3.12 * (1 + b * .5), y = 634 - b * 10;
-    ctx.globalAlpha = on ? 1 : .34; ctx.drawImage(on ? sprites[i] : dark[i], x - n / 2, y - n / 2, n, n); ctx.globalAlpha = 1; if (on) { ctx.save(); ctx.translate(x, y); ctx.scale(1 + b * .5, 1 + b * .5); face(i, r, b ? 1 : 0, false); ctx.restore(); }
+    ctx.globalAlpha = on ? 1 : .34; ctx.drawImage(on ? sprites[i] : dark[i], x - n / 2, y - n / 2, n, n); ctx.globalAlpha = 1; if (on) { ctx.save(); ctx.translate(x, y); ctx.scale(1 + b * .5, 1 + b * .5); face(i, r * 1.04, b ? 1 : 0, false); ctx.restore(); }
     x += r + gap;
   }
 }
@@ -418,7 +355,7 @@ function frame(now) {
   $("how").textContent = matchMedia("(pointer:coarse)").matches ? "좌우로 밀어 겨누고 손을 떼면 떨어집니다. 수박을 만들 때마다 도구가 하나씩 늘어납니다." : "마우스로 겨누고 눌러 떨어뜨립니다. 키보드는 ← → 이동, Space 떨어뜨리기, S 바꾸기, R 흔들기, G 집게, P 멈춤. 수박을 만들 때마다 도구가 하나씩 늘어납니다.";
   $("contBtn").hidden = !validSave(); if (validSave()) { $("startBtn").textContent = "새로 시작하기"; $("startBtn").className = "lite"; $("startBtn").style.width = "100%"; }
   g = newGame(); makeWorld(); optUI(); ui(); ranks();
-  await Promise.all([...TIERS.map((_, i) => load(i, `assets/fruits/fruit_${i}.webp`)), load("crate", "assets/crate.webp")]);
+  await Promise.all([...TIERS.map((_, i) => load(i, `assets/fruits/fruit_${i}.webp?v=2`)), ...TIERS.map((_, i) => load("f" + i, `assets/fruits/face_${i}.webp?v=2`)), load("crate", "assets/crate.webp")]);
   ready = true; layout(); preview(); portrait($("logo"), TOP, 1); requestAnimationFrame(frame);
 })();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
