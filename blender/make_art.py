@@ -155,6 +155,7 @@ LOOK = [
     dict(ink="#4a2705", glow="#ad6c10", blush="#ff8a3c", e=.155, x=.35, v=-.12, mouth="open"),
     dict(ink="#25400f", glow="#5b8f2c", blush="#ffa08c", e=.155, x=.38, v=-.12, mouth="smile", zen=1),
     dict(ink="#0f3018", glow="#2f8a45", blush="#ff8f80", e=.155, x=.38, v=-.16, mouth="open"),
+    dict(ink="#2a0f06", glow="#8a4a1e", blush="#e8743c", e=.165, x=.29, v=-.10, mouth="smile", mad=1),   # 밤송이 (배틀 공격)
 ]
 
 def skin(m, c, blush=True):
@@ -299,6 +300,8 @@ def make_face(L, mood):
             k = {"pal": 1.12, "held": 1.06, "worry": 1.05}.get(mood, 1); p, n = hit(s * X, V); n = (n * .55 + CD * .45).normalized(); a, b, d = e * .92 * k, e * 1.12 * k, e * .34
             todo.append(("e", p, n, a, b, d))
             if L.get("lash"): todo.append(("l", [(s * (X + a * .78), V + b * .55), (s * (X + a * 1.12), V + b * .72), (s * (X + a * 1.38), V + b * 1.0)], w * .7))
+        if L.get("mad") and mood in ("normal", "held", "blink", "pal"):
+            todo.append(("l", [(s * (X - e * .75), V + e * 1.25), (s * X, V + e * 1.6), (s * (X + e * .7), V + e * 1.85)], w * .95))
         if (L.get("brow") and mood in ("normal", "held", "blink")) or mood == "worry":
             todo.append(("l", [(s * (X - e * .5), V + e * 1.85), (s * X, V + e * 1.72), (s * (X + e * .5), V + e * 1.45)], w * .75))
     m = {"normal": L["mouth"], "blink": L["mouth"], "joy": "laugh", "worry": "wave", "dizzy": "o", "held": "open", "pal": "open"}[mood]; y = V - e * .72; z = max(e, .17)
@@ -333,7 +336,18 @@ def make_face(L, mood):
     return [o for o in bpy.data.objects if o not in before]
 
 MOODS = ["normal", "joy", "worry", "dizzy", "held", "pal", "blink"]
-FR = [cherry, strawberry, grape, tangerine, persimmon, apple, pear, peach, pineapple, melon, watermelon]
+def burr():
+    """가시 껍질 사이로 알밤이 얼굴을 내민 모습"""
+    ball(None, M(.7).flat("#8f8a3a"), 64, .74); sp = M(.6); sp.col(sp.ramp(sp.axis(2, 0, 1), [(.1, "#7f8a34"), (1, "#d3cf78")]))
+    ga = math.pi * (3 - math.sqrt(5)); N = 330; random.seed(5)
+    for i in range(N):
+        z = 1 - 2 * (i + .5) / N; q = math.sqrt(1 - z * z); v = Vector((q * math.cos(i * ga), q * math.sin(i * ga), z))
+        if v.dot(CD) > .52: continue
+        bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=.07, radius2=.008, depth=1); o = bpy.context.object; o.data.transform(Matrix.Translation((0, 0, .5))); o.data.materials.append(sp.m)
+        d = (v + Vector([random.uniform(-.16, .16) for _ in range(3)])).normalized(); o.matrix_world = Matrix.Translation(v * .68) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Diagonal((1, 1, random.uniform(.3, .38), 1))
+    m = M(.38, .12); skin(m, m.ramp(m.axis(2), [(.0, "#8e4320"), (.7, "#b9622f"), (1, "#d98a4a")])); o = ball(lambda v: Vector((v.x * 1.04, v.y, v.z * (.95 + .1 * max(0, v.z)))), m); o.scale = (.66,) * 3; o.location = CD * .36
+
+FR = [cherry, strawberry, grape, tangerine, persimmon, apple, pear, peach, pineapple, melon, watermelon, burr]
 
 def cam(loc, tgt, ortho=None, lens=50):
     c = bpy.data.cameras.new("c"); o = bpy.data.objects.new("c", c); bpy.context.collection.objects.link(o); bpy.context.scene.camera = o

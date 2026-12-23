@@ -59,6 +59,36 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // 배틀 대기실: /on/{창 번호}  (접속한 사람의 상태, 7초마다 갱신)
+    // =========================================================================
+    function isPresence(d) {
+      return d.keys().hasOnly(['n', 'r', 's', 'inv', 'go', 'pl', 't']) && d.keys().hasAll(['n', 'r', 's', 'inv', 'go', 'pl', 't'])
+        && d.n is string && d.n.size() >= 1 && d.n.size() <= 12 && d.n.trim().size() >= 1
+        && d.r is string && d.r.size() <= 16 && d.inv is string && d.inv.size() <= 17
+        && d.pl is string && d.pl.size() <= 80
+        && d.s is int && d.s >= -1 && d.s <= 2 && d.go is int && d.go >= 0
+        && d.t == request.time;
+    }
+    match /on/{id} {
+      allow get: if true;
+      allow list: if request.query.limit <= 30;
+      allow create, update: if id.matches('^[0-9a-f]{16}$') && isPresence(incoming());
+      allow delete: if resource.data.t < request.time - duration.value(10, 'm'); // 오래된 흔적만
+    }
+
+    // =========================================================================
+    // 배틀 경기: /bt/{경기_보낸이[_받는이]}  (연결 정보 · 상자 상태. 목록은 볼 수 없음)
+    // =========================================================================
+    match /bt/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if id.matches('^[0-9a-z]{18,40}(_[0-9a-f]{16}){1,2}$')
+        && incoming().keys().hasOnly(['d', 't']) && incoming().keys().hasAll(['d', 't'])
+        && incoming().d is string && incoming().d.size() <= 12000 && incoming().t == request.time;
+      allow delete: if true;
+    }
+
+    // =========================================================================
     // Default Deny
     // =========================================================================
     match /{document=**} {

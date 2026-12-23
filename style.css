@@ -87,6 +87,29 @@ h2{font-size:36px}
 #sendMsg{font-size:18px;color:var(--red);min-height:1.3em;margin-top:8px}
 .board .rank{text-align:left}
 
+/* 배틀 */
+.wide{width:100%}
+.battle-go{background:#2f7d4f;box-shadow:0 5px 0 #1c5233}
+#lobMsg{font-size:18px;color:var(--red);margin-top:10px;word-break:keep-all}#lobMsg:empty{display:none}
+#lobForm .line{display:flex;gap:8px;margin-top:14px}
+#lobNick{flex:1;min-width:0;padding:12px;font-size:20px;border:3px solid var(--ink);border-radius:10px;background:#fff;user-select:text;-webkit-user-select:text}
+#lobIn>div>*+*{margin-top:12px}
+.invite{padding:12px;margin-bottom:14px;background:var(--yellow);border-radius:10px;font-size:22px}.invite p{margin:0}
+.people,.slots{list-style:none;margin:0;padding:0}
+.people{max-height:34vh;overflow:auto;text-align:left}
+.people li{display:grid;grid-template-columns:1fr auto 82px;align-items:center;gap:10px;min-height:54px;font-size:20px;border-bottom:1px solid rgba(43,26,16,.16)}
+.people li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.people small{font-size:17px}.people .lite{padding:9px 0;font-size:18px}
+.people .none{display:block;padding:12px 0;font-size:18px;line-height:1.45;word-break:keep-all}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.slots li{min-height:72px;padding:10px 6px;border-radius:10px;border:3px dashed rgba(43,26,16,.3);font-size:17px;display:flex;flex-direction:column;justify-content:center}
+.slots .on{border:0;background:var(--paper)}.slots b{font-weight:400;font-size:21px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.battle .rank-sign{display:none}
+#rivals{grid-area:rank;align-self:start;display:flex;flex-direction:column;align-items:center;gap:12px}
+.rv{--h:min(32dvh,calc((100dvh - 200px)/var(--n) - 52px));width:calc(var(--h)*.6885 + 12px);padding:6px;border-radius:8px;background:#b5793d;box-shadow:0 2px 0 #7d4e22,0 8px 16px rgba(10,35,30,.35)}
+.rv canvas{display:block;width:calc(var(--h)*.6885);height:var(--h);border-radius:4px;background:#d3e3f5}
+.rv p{display:flex;justify-content:space-between;gap:8px;margin:5px 2px 0;font-size:18px;line-height:1.1;color:#fff}.rv p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rv b{font-weight:400;color:var(--yellow)}
+.rv.shot{outline:5px solid var(--yellow)}.rv.bad{background:var(--red)}
+
 /* 세로 화면(폰) */
 body.tall #game{grid-template-columns:1fr auto auto;grid-template-rows:auto 1fr auto;gap:8px 10px;padding:calc(8px + var(--t)) 8px calc(10px + var(--b));grid-template-areas:"score next pause" "stage stage stage" "stk stk stk"}
 .tall .score-sign,.tall .next-sign{transform:none;padding:8px 12px}
@@ -96,6 +119,11 @@ body.tall #game{grid-template-columns:1fr auto auto;grid-template-rows:auto 1fr 
 .tall .next-sign{width:84px;padding:6px}.tall .next-sign .lb{font-size:16px;justify-self:center}
 .tall #nextImg{width:62px;height:62px;margin:-8px 0 0}.tall #nextName{display:none}
 .tall .rank-sign{display:none}
+.tall.battle #game{grid-template-rows:auto auto 1fr auto;grid-template-areas:"score next pause" "rv rv rv" "stage stage stage" "stk stk stk"}
+.tall #rivals{grid-area:rv;flex-direction:row;justify-content:center;align-self:auto;gap:8px}
+.tall .rv{--h:min(14dvh,126px);display:flex;gap:6px;width:auto;flex:0 1 auto;min-width:0;padding:4px}
+.tall .rv canvas{flex:none}.tall .rv p{flex-direction:column;justify-content:center;gap:4px;margin:0;min-width:0;max-width:92px;font-size:16px}
+.tall .rv:nth-last-child(n+3) p,.tall .rv:nth-last-child(n+3)~.rv p{max-width:44px;font-size:14px}
 .tall #pauseBtn{align-self:center;width:54px;height:54px}
 .tall #stage{display:grid;place-items:center;margin:0 -8px}
 .tall .stickers{justify-content:center;gap:18px}
@@ -107,6 +135,7 @@ body.tall #game{grid-template-columns:1fr auto auto;grid-template-rows:auto 1fr 
   .sign{padding:8px 12px}#score{font-size:36px}.sub{font-size:17px;margin-top:2px}.wm img{width:24px;height:24px}
   #nextImg{width:74px;height:74px;margin-top:-20px}#nextName{display:none}
   .stk{aspect-ratio:1;border-width:3px;font-size:15px;max-width:76px}.stk svg{width:24px;height:24px}.stk b{min-width:26px;height:26px;line-height:26px;font-size:17px}
+  .rv{--h:min(120px,calc((100dvh - 84px)/var(--n) - 38px));width:auto;min-width:92px;padding:4px}.rv canvas{margin:auto}.rv p{font-size:14px;margin-top:3px}#rivals{gap:6px}
   .round{width:48px;height:48px}.rank-sign li{font-size:16px;padding:2px}.tabs button{font-size:16px;padding:4px}
   .board{width:min(600px,100%);padding:14px 22px}.board>*+*{margin-top:8px}h1{font-size:40px}h1 canvas{width:56px}.go{padding:10px;font-size:22px}
 }
