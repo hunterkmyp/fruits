@@ -363,7 +363,7 @@ addEventListener("resize", () => { if (ready) layout(); });
 const NET = window.FP_NET, LB = NET.lobby, MAXP = 6;
 // 참가자 번호(16자리)를 11자로 줄여 보냄: 서버 규칙의 pl 80자 제한에 6명이 들어가게
 const shortId = i => btoa(i.replace(/../g, h => String.fromCharCode(parseInt(h, 16))).toString()).slice(0, 11);
-const longId = s => { try { return Array.from(atob(s + "="), c => c.charCodeAt(0).toString(16).padStart(2, "0")).join(""); } catch { return ""; } };
+const longId = s => { if (s.length === 16) return s; try { return Array.from(atob(s + "="), c => c.charCodeAt(0).toString(16).padStart(2, "0")).join(""); } catch { return ""; } };
 const ATK = { 5: 1, 6: 2, 7: 3, 8: 4, 9: 6, 10: 8 };   // 만든 과일 → 보내는 밤송이 수 (사과부터)
 const b36 = (n, w) => Math.max(0, Math.min(36 ** w - 1, Math.round(n))).toString(36).padStart(w, "0");
 const elapsed = () => NET.now() - B.t0;
@@ -568,7 +568,7 @@ function onLobby(list) {
 }
 function hostStart() {
   const m = [{ id: NET.id }, ...room(NET.id).filter(p => p.s === 1 && p.id !== NET.id)].slice(0, MAXP); if (m.length < 2 || B) return;
-  const t = Math.round(NET.now()) + 5500, ids = m.map(p => p.id); lastGo = t; autoKey = ""; LB.set({ s: 2, go: t, pl: ids.map(shortId).join(), inv: "" }); go(NET.id, t, ids, true);
+  const t = Math.round(NET.now()) + 5500, ids = m.map(p => p.id); lastGo = t; autoKey = ""; LB.set({ s: 2, go: t, pl: ids.map(ids.length > 4 ? shortId : i => i).join(), inv: "" }); go(NET.id, t, ids, true);
 }
 function go(host, t, ids, own) {
   ids = [...new Set(ids)].filter(i => /^[0-9a-f]{16}$/.test(i)).slice(0, MAXP); // 방장이 보낸 목록은 믿지 않음: 번호 모양만 받음 (화면에 그대로 들어가므로)
