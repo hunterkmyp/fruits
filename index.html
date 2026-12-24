@@ -16,7 +16,7 @@
 <meta property="og:description" content="같은 과일끼리 붙여 수박을 만드는 게임">
 <meta property="og:image" content="https://hunterkmyp.github.io/fruits/assets/og.jpg">
 <meta property="og:url" content="https://hunterkmyp.github.io/fruits/">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div id="game">
@@ -50,7 +50,7 @@
     <p class="lead">같은 과일끼리 닿으면 더 큰 과일이 됩니다. 수박까지 키워 보세요.</p>
     <button class="go" id="contBtn" hidden>이어하기</button>
     <button class="go" id="startBtn">시작하기</button>
-    <button class="go battle-go" id="battleBtn">배틀 (2~4명)</button>
+    <button class="go battle-go" id="battleBtn">배틀 (2~6명)</button>
     <div class="rank" id="startRank"></div>
     <p class="how" id="how"></p>
   </div>
@@ -80,7 +80,7 @@
     <form id="lobForm"><p class="lead">접속한 사람끼리 동시에 겨룹니다. 사과부터 큰 과일을 만들수록 상대에게 밤송이가 많이 떨어져요. 끝까지 버티면 이깁니다.</p>
       <div class="line"><input id="lobNick" maxlength="12" placeholder="닉네임 (12자까지)" autocomplete="off" aria-label="닉네임"><button class="lite" id="lobGo">들어가기</button></div>
       <div class="bots"><p>혼자라면 컴퓨터와 겨뤄 보세요. 인터넷 없이도 됩니다.</p>
-        <div class="opt"><span>상대</span><span class="seg"><button type="button" data-bots="1">1명</button><button type="button" data-bots="2">2명</button><button type="button" data-bots="3">3명</button></span></div>
+        <div class="opt"><span>상대</span><span class="seg"><button type="button" data-bots="1">1명</button><button type="button" data-bots="2">2명</button><button type="button" data-bots="3">3명</button><button type="button" data-bots="4">4명</button><button type="button" data-bots="5">5명</button></span></div>
         <div class="opt"><span>실력</span><span class="seg"><button type="button" data-level="0">쉬움</button><button type="button" data-level="1">보통</button><button type="button" data-level="2">어려움</button></span></div>
         <button type="button" class="go battle-go" id="botGo">컴퓨터와 겨루기</button></div></form>
     <div id="lobIn" hidden>
@@ -99,6 +99,6 @@
 <script src="audio.js?v=6"></script>
 <script src="rank.js"></script>
 <script src="net.js?v=4"></script>
-<script src="game.js?v=11"></script>
+<script src="game.js?v=12"></script>
 </body>
 </html>

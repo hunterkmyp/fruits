@@ -360,7 +360,10 @@ document.addEventListener("visibilitychange", () => { if (B) return hiddenInBatt
 addEventListener("resize", () => { if (ready) layout(); });
 
 /* ---------- 배틀 ---------- */
-const NET = window.FP_NET, LB = NET.lobby, MAXP = 4;
+const NET = window.FP_NET, LB = NET.lobby, MAXP = 6;
+// 참가자 번호(16자리)를 11자로 줄여 보냄: 서버 규칙의 pl 80자 제한에 6명이 들어가게
+const shortId = i => btoa(i.replace(/../g, h => String.fromCharCode(parseInt(h, 16))).toString()).slice(0, 11);
+const longId = s => { try { return Array.from(atob(s + "="), c => c.charCodeAt(0).toString(16).padStart(2, "0")).join(""); } catch { return ""; } };
 const ATK = { 5: 1, 6: 2, 7: 3, 8: 4, 9: 6, 10: 8 };   // 만든 과일 → 보내는 밤송이 수 (사과부터)
 const b36 = (n, w) => Math.max(0, Math.min(36 ** w - 1, Math.round(n))).toString(36).padStart(w, "0");
 const elapsed = () => NET.now() - B.t0;
@@ -425,7 +428,7 @@ let lock = null; async function awake(on) { try { if (on && navigator.wakeLock &
 
 /* 컴퓨터 상대: 같은 규칙의 상자를 하나 더 계산함 */
 const LEVELS = [{ n: "쉬움", wait: 2.1, slip: .45, see: 0 }, { n: "보통", wait: 1.45, slip: .15, see: .6 }, { n: "어려움", wait: 1.0, slip: 0, see: 1 }];
-const BOTS = ["밤톨이", "도토리", "솔방울"];
+const BOTS = ["밤톨이", "도토리", "솔방울", "호두", "은행알"];
 function makeBot(level, rng) {
   const L = LEVELS[level], w = new pl.World({ gravity: V(0, 50), allowSleep: true }), wall = w.createBody(), ef = { friction: .1, restitution: .05 }, r5 = () => Math.floor(rng() * SPAWN);
   wall.createFixture(pl.Box(20, 5, V(W / 2 / S, H / S + 5)), { friction: .35, restitution: .05 }); wall.createFixture(pl.Box(5, 40, V(-5, H / 2 / S)), ef); wall.createFixture(pl.Box(5, 40, V(W / S + 5, H / 2 / S)), ef);
@@ -506,7 +509,7 @@ function drawBattle() {
 /* 상대 화면(작게) */
 function rivals() {
   const el = $("rivals"), on = !!B; document.body.classList.toggle("battle", on); el.hidden = !on; if (!on) { el.innerHTML = ""; if (ready) layout(); return; }
-  el.style.setProperty("--n", B.peers.size); el.classList.toggle("many", B.peers.size > 2); el.innerHTML = [...B.peers.values()].map(p => `<div class="rv" data-id="${esc(p.id)}"><canvas></canvas><p><span>${esc(p.n)}</span><b>0</b></p></div>`).join("");
+  el.style.setProperty("--n", B.peers.size); el.classList.toggle("many", B.peers.size > 2); el.classList.toggle("lots", B.peers.size > 3); el.innerHTML = [...B.peers.values()].map(p => `<div class="rv" data-id="${esc(p.id)}"><canvas></canvas><p><span>${esc(p.n)}</span><b>0</b></p></div>`).join("");
   for (const d of el.children) { const p = B.peers.get(d.dataset.id); p.el = d; p.cv = d.querySelector("canvas"); p.sc = d.querySelector("b"); }
 }
 function drawRivals(dt) {
@@ -551,7 +554,7 @@ function onLobby(list) {
   if (me.r && me.r !== NET.id) { // 손님: 방장이 시작했는지 봄
     const h = people.find(p => p.id === me.r);
     if (h) hostSeen = Date.now(); if (h ? h.r !== h.id && Date.now() - joinedAt > 6000 : Date.now() - hostSeen > 25000) { { leaveRoom(); lobbyMsg("방장이 나가서 방이 닫혔어요."); } }
-    else if (h.go > lastGo && Math.abs(NET.now() - h.go) < 12000) { lastGo = h.go; const ids = h.pl.split(","); if (ids.includes(NET.id)) return go(h.id, h.go, ids); }
+    else if (h.go > lastGo && Math.abs(NET.now() - h.go) < 12000) { lastGo = h.go; const ids = h.pl.split(",").map(longId); if (ids.includes(NET.id)) return go(h.id, h.go, ids); }
   } else if (me.r) { // 방장: 두 명이 모이면 10초 뒤 저절로 시작
     const m = room(NET.id).filter(p => p.s === 1).slice(0, MAXP), k = m.map(p => p.id).sort().join(); if (k !== autoKey) { autoKey = k; autoAt = Date.now() + 10000; }
     if (m.length > 1) { asked = 0; if (me.inv) LB.set({ inv: "" }); if (Date.now() >= autoAt) return hostStart(); }
@@ -565,7 +568,7 @@ function onLobby(list) {
 }
 function hostStart() {
   const m = [{ id: NET.id }, ...room(NET.id).filter(p => p.s === 1 && p.id !== NET.id)].slice(0, MAXP); if (m.length < 2 || B) return;
-  const t = Math.round(NET.now()) + 5500, ids = m.map(p => p.id); lastGo = t; autoKey = ""; LB.set({ s: 2, go: t, pl: ids.join(), inv: "" }); go(NET.id, t, ids, true);
+  const t = Math.round(NET.now()) + 5500, ids = m.map(p => p.id); lastGo = t; autoKey = ""; LB.set({ s: 2, go: t, pl: ids.map(shortId).join(), inv: "" }); go(NET.id, t, ids, true);
 }
 function go(host, t, ids, own) {
   ids = [...new Set(ids)].filter(i => /^[0-9a-f]{16}$/.test(i)).slice(0, MAXP); // 방장이 보낸 목록은 믿지 않음: 번호 모양만 받음 (화면에 그대로 들어가므로)

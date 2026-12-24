@@ -142,3 +142,13 @@ body.tall #game{grid-template-columns:1fr auto auto;grid-template-rows:auto 1fr 
   .round{width:48px;height:48px}.rank-sign li{font-size:16px;padding:2px}.tabs button{font-size:16px;padding:4px}
   .board{width:min(600px,100%);padding:14px 22px}.board>*+*{margin-top:8px}h1{font-size:40px}h1 canvas{width:56px}.go{padding:10px;font-size:22px}
 }
+
+/* 상대가 4~5명: 가로 화면은 두 줄, 세로 화면은 한 줄에 좁게 */
+body:not(.tall) #rivals.lots{display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;align-content:start;gap:8px}
+body:not(.tall) .lots .rv{--h:min(24dvh,calc((100dvh - 200px)/3 - 46px))}
+.tall #rivals.lots{gap:4px}.tall .lots .rv{padding:3px;min-width:0}.tall .lots .rv p{font-size:12px;flex-direction:column;align-items:center;gap:0;line-height:1.15}.tall .lots .rv p span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bots .seg button{padding-left:0;padding-right:0}
+@media (max-height:560px) and (min-aspect-ratio:1/1){
+  body:not(.tall) .lots .rv{--h:min(96px,calc((100dvh - 84px)/3 - 38px));min-width:76px;padding:3px}.lots .rv p{font-size:12px}
+  body:not(.tall) #rivals.lots{gap:4px}
+}
