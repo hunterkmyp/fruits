@@ -144,6 +144,7 @@ function layout() {
   if (innerHeight <= 560 && !tall) w = innerWidth - 390;
   const k = Math.max(.2, Math.min(w / VW, h / VH)), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   cv.style.width = VW * k + "px"; cv.style.height = VH * k + "px"; cv.width = Math.round(VW * k * dpr); cv.height = Math.round(VH * k * dpr); scale = cv.width / VW;
+  st.style.width = tall ? "" : VW * k + "px"; // 가운데 칸이 상자보다 좁아져 옆 칸(순위·상대 화면)을 덮지 않게
   // 과일 그림을 화면 크기에 맞춰 미리 줄여 둠
   faces = TIERS.map((t, i) => { const m = img["f" + i], c = document.createElement("canvas"); if (!m.naturalWidth) return c; const w = Math.ceil(t.r * 1.04 * FB.w * scale) + 1; c.width = w * FB.n; c.height = Math.ceil(w * FB.h / FB.w); const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; const q = m.naturalWidth / FB.n; for (let j = 0; j < FB.n; j++) x.drawImage(m, j * q, 0, q, m.naturalHeight, j * w, 0, w, c.height); return c; });
   sprites = TIERS.map((t, i) => { const n = Math.ceil(t.r * 3.12 * scale), c = document.createElement("canvas"); c.width = c.height = n; const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; if (img[i].naturalWidth) x.drawImage(img[i], 0, 0, n, n); return c; });
