@@ -34,7 +34,7 @@
         this.vol(this.m, this.s); this.pos = 0; this.next = c.currentTime + .15;
         setInterval(() => this.tick(), 60);
       }
-      if (this.c.state === "suspended") this.c.resume();
+      if (this.c.state !== "running") this.c.resume().catch(() => {}); // 아이폰은 "interrupted" 상태도 있음
     }
     vol(m, s) { this.m = m; this.s = s; if (this.c) { this.gm.gain.setTargetAtTime(m * .55, this.c.currentTime, .03); this.gs.gain.setTargetAtTime(s, this.c.currentTime, .03); } }
     play(on) { if (on && !this.on && this.c) this.next = this.c.currentTime + .1; this.on = on; }

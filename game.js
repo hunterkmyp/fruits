@@ -215,6 +215,7 @@ function draw(al, dt) {
 }
 function label(s, x, y, z, c, o = "#2b1a10") { ctx.font = `${z}px DoHyeon, "Malgun Gothic", sans-serif`; ctx.lineWidth = z * .24; ctx.strokeStyle = o; ctx.strokeText(s, x, y); ctx.fillStyle = c; ctx.fillText(s, x, y); }
 function portrait(c, t, m) { // 화면 글자 쪽 그림(다음 과일, 제목)
+  if (!img[t] || !img[t].naturalWidth) return;
   const x = c.getContext("2d"), n = c.width, back = ctx, r = n * .325; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, n, n); x.imageSmoothingQuality = "high";
   x.translate(n / 2, n * .525); x.drawImage(img[t], -r * 1.5, -r * 1.5, r * 3, r * 3); ctx = x; try { face(t, r, m, false, 0, 0, img["f" + t]); } finally { ctx = back; }
 }
@@ -346,7 +347,7 @@ $("sendForm").addEventListener("submit", async e => {
   try { await FP_RANK.send(n, Math.min(run.score, 1e6), Math.min(run.melons, 500)); if (g !== run) return; $("sendForm").hidden = true; msg.textContent = "순위에 올렸어요."; tab = "net"; ranks(true); }
   catch (x) { if (g !== run) return; $("sendBtn").disabled = false; msg.textContent = x.status === 403 ? "서버가 점수를 받지 않았어요. Firebase 규칙이 게시됐는지 확인해 주세요." : "연결되지 않았어요. 인터넷을 확인하고 다시 눌러 주세요."; }
 });
-document.addEventListener("visibilitychange", () => { if (B) return hiddenInBattle(); if (document.hidden) { pause(); snd.play(false); } }); addEventListener("pagehide", keep);
+document.addEventListener("visibilitychange", () => { if (B) return hiddenInBattle(); if (document.hidden) { pause(); snd.play(false); } }); addEventListener("pagehide", () => { if (mode === "ending" && !B) endScreen(); else keep(); });
 addEventListener("resize", () => { if (ready) layout(); });
 
 /* ---------- 배틀 ---------- */
@@ -458,8 +459,9 @@ function stepBots(dt) {
 }
 function startLocal(n, level) { startBattle("c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), NET.now() + 3300, [{ id: NET.id }, ...BOTS.slice(0, n).map((b, i) => ({ id: "bot" + i, n: b }))], level); }
 const standing = () => [{ id: NET.id, n: B.nick, s: g.score, out: B.out, ot: B.ot, me: true }, ...B.peers.values()].sort((a, b) => a.out - b.out || b.ot - a.ot || b.s - a.s);
-function battleFrame(dt) {
-  if (frozen()) { B.t0 += dt * 1000; return drawRivals(0); }
+function battleFrame(dt, gap) {
+  if (B.local && !B.done) B.t0 += (gap - (frozen() ? 0 : dt)) * 1000; // 컴퓨터와 할 때 멈춰 있던 시간(나가기 창·다른 앱)은 빼고 셈
+  if (frozen()) return drawRivals(0);
   if (B.local && !B.done && mode !== "ready") stepBots(dt);
   if (mode === "ready") { const n = Math.ceil(-elapsed() / 1000); if (n !== B.cnt) { B.cnt = n; if (n > 0 && n < 4) snd.fx("tick"); } if (n <= 0) { mode = "play"; snd.play(true); snd.fx("merge", 6, 1); pop(W / 2, 250, "시작!", 60, "#ffd23f"); ui(); } }
   if (!B.done && mode !== "ready") {
@@ -472,15 +474,15 @@ function battleFrame(dt) {
 }
 function result(b) {
   if (B !== b) return; mode = "end"; setTimeout(() => b.link.close(), 9000); // 늦게 오는 마지막 점수까지 받고 닫음
-  if (!b.local) { const w = store.get(WINS, { w: 0, n: 0 }); w.n++; if (!b.out) w.w++; store.set(WINS, w); }
+  if (!b.local && ![...b.peers.values()].every(p => p.gone)) { const w = store.get(WINS, { w: 0, n: 0 }); w.n++; if (!b.out) w.w++; store.set(WINS, w); }
   paintResult(); show("pResult"); ui();
 }
 function paintResult() {
   const l = standing(), i = l.findIndex(p => p.me);
-  $("resTitle").textContent = i === 0 ? "1등! 이겼어요" : `${i + 1}등이에요`; $("resInfo").textContent = B.away ? "자리를 오래 비워서 탈락했어요." : i === 0 ? "끝까지 버틴 과일 대장!" : "오래 버틴 순서예요. 사과부터 큰 과일을 만들수록 밤송이를 많이 보내요.";
+  $("resTitle").textContent = i === 0 ? "1등! 이겼어요" : `${i + 1}등이에요`; $("resInfo").textContent = B.away ? "자리를 오래 비워서 탈락했어요." : i === 0 && [...B.peers.values()].every(p => p.gone) ? "상대와 연결이 끊겼어요. 전적에는 넣지 않아요." : i === 0 ? "끝까지 버틴 과일 대장!" : "오래 버틴 순서예요. 사과부터 큰 과일을 만들수록 밤송이를 많이 보내요.";
   $("resList").innerHTML = "<ol>" + l.map((p, k) => `<li class="${p.me ? "me" : ""}"><span>${k + 1}</span><span>${esc(p.n)}${p.gone ? " (연결 끊김)" : ""}</span><span>${num(p.s)}</span></li>`).join("") + "</ol>";
 }
-function quitAsk() { if (!$("pQuit").hidden) return show(null); if (mode === "play" || mode === "watch" || mode === "ending") { holding = picking = false; $("quitBtn").textContent = B.out || B.local ? "나가기" : "기권하기"; $("quitInfo").textContent = B.local ? "컴퓨터도 같이 멈춰 있어요." : "배틀은 멈추지 않아요.";  show("pQuit"); } }
+function quitAsk() { if (!$("pQuit").hidden) return show(null); if (mode === "ready" || mode === "play" || mode === "watch" || mode === "ending") { holding = picking = false; $("quitBtn").textContent = B.out || B.local ? "나가기" : "기권하기"; $("quitInfo").textContent = B.local ? "컴퓨터도 같이 멈춰 있어요." : "배틀은 멈추지 않아요.";  show("pQuit"); } }
 function backToRoom() {
   if (B && B.local) { const n = B.peers.size, l = B.level; return startLocal(n, l); }
   if (B && B.link) B.link.close(); menu(); show("pLobby"); LB.set({ s: LB.me && LB.me.r ? 1 : 0, go: LB.me && LB.me.r === NET.id ? LB.me.go : 0 }); paintLobby(); }
@@ -583,7 +585,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { LB
 click("battleBtn", () => { $("lobNick").value = opt.nick; lobbyMsg(""); show("pLobby"); paintLobby(); });
 $("lobForm").addEventListener("submit", enterLobby);
 click("lobQuick", () => { const o = openRooms().filter(p => !p.inv)[0]; quick = true; lobbyMsg(""); o ? joinRoom(o.id) : joinRoom(NET.id); });
-click("lobStart", hostStart); click("lobLeave", leaveRoom); click("lobBack", () => { quick = false; invited = null; LB.leave(); show("pStart"); });
+addEventListener("hashchange", () => { if (!B && /^#r=[0-9a-f]{16}$/.test(location.hash)) location.reload(); });
+click("lobStart", hostStart); click("lobLeave", leaveRoom); click("lobBack", () => { quick = false; invited = null; guestOf = ""; LB.leave(); show("pStart"); });
 $("lobList").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; lobbyMsg(""); if (b.dataset.join) joinRoom(b.dataset.join); else { joinRoom(NET.id); asked = Date.now(); LB.set({ inv: b.dataset.ask }); paintLobby(); } });
 click("lobYes", () => invited && joinRoom(invited.id)); click("lobNo", () => { if (!invited) return; no[invited.id] = Date.now() + 30000; LB.set({ inv: "-" + invited.id }); invited = null; paintLobby(); });
 click("stayBtn", () => show(null)); click("quitBtn", () => { if (B.local) return menu(); battleOut(); backToRoom(); }); click("againRoom", backToRoom); click("resHome", () => { if (B && B.link) B.link.close(); LB.leave(); menu(); });
@@ -593,11 +596,11 @@ addEventListener("pagehide", () => { if (B && !B.out) battleOut(); if (B && B.li
 /* ---------- 반복: 모니터 주사율과 상관없이 1초에 60번 계산 ---------- */
 let last = 0, acc = 0;
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
+  requestAnimationFrame(frame); const gap = last ? Math.max(0, now - last) / 1000 : 0, dt = Math.min(.1, gap); last = now;
   if (mode === "play") { const v = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); if (v) aim = clampAim(g.cur) + v * 330 * dt; }
   if ((mode === "play" || mode === "ending") && !frozen()) { acc += dt; while (acc >= DT) { step(); acc -= DT; if (mode !== "play" && mode !== "ending") break; } }
   if (mode === "ending" && (endQueue -= dt) <= 0) endScreen();
-  if (B) battleFrame(dt);
+  if (B) battleFrame(dt, gap);
   if (shown !== g.score) { shown += Math.ceil((g.score - shown) * Math.min(1, dt * 12)); if (shown > g.score) shown = g.score; } $("score").textContent = num(shown);
   draw(mode === "play" || mode === "ending" ? acc / DT : 1, mode === "pause" ? 0 : dt);
 }
