@@ -329,7 +329,15 @@ click("swapBtn", useSwap); click("shakeBtn", useShake); click("pickBtn", usePick
 click("startBtn", () => start()); click("contBtn", () => start(validSave())); click("resumeBtn", resume); click("replayBtn", () => start());
 click("againBtn", e => { const b = e.currentTarget; if (b.textContent !== "정말 다시 할까요?") { b.textContent = "정말 다시 할까요?"; return; } store.del(SAVE); start(); });
 click("fullBtn", () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); });
-if (!document.documentElement.requestFullscreen) $("fullBtn").hidden = true;
+// 폰에서는 늘 전체 화면. 브라우저는 손가락을 댄 뒤에만 허락하므로, 누를 때마다 풀려 있으면 다시 켬 (아이폰 사파리는 지원하지 않음)
+const phone = matchMedia("(pointer:coarse)").matches && window === top;
+function goFull(e) {
+  const el = document.documentElement;
+  if (!phone || document.fullscreenElement || !el.requestFullscreen || (e.target.closest && e.target.closest("input, #fullBtn"))) return;
+  el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+}
+addEventListener("pointerup", goFull); addEventListener("click", goFull);
+if (!document.documentElement.requestFullscreen || phone) $("fullBtn").hidden = true;
 if (!navigator.vibrate || !matchMedia("(pointer:coarse)").matches) $("vibRow").hidden = true;
 click("copyBtn", async () => {
   const s = `과일팡 ${num(g.score)}점, 수박 ${g.melons}통`; let ok = false;
