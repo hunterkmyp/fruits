@@ -556,7 +556,7 @@ function onLobby(list) {
     if (h) hostSeen = Date.now(); if (h ? h.r !== h.id && Date.now() - joinedAt > 6000 : Date.now() - hostSeen > 25000) { { leaveRoom(); lobbyMsg("방장이 나가서 방이 닫혔어요."); } }
     else if (h.go > lastGo && Math.abs(NET.now() - h.go) < 12000) { lastGo = h.go; const ids = h.pl.split(",").map(longId); if (ids.includes(NET.id)) return go(h.id, h.go, ids); }
   } else if (me.r) { // 방장: 두 명이 모이면 10초 뒤 저절로 시작
-    const m = room(NET.id).filter(p => p.s === 1).slice(0, MAXP), k = m.map(p => p.id).sort().join(); if (k !== autoKey) { autoKey = k; autoAt = Date.now() + 10000; }
+    const m = room(NET.id).filter(p => p.s === 1).slice(0, MAXP), busy = room(NET.id).some(p => p.id !== NET.id && p.s === 2), k = m.map(p => p.id).sort().join() + busy; if (k !== autoKey) { autoKey = k; autoAt = Date.now() + (busy ? 30000 : 10000); } // 아직 결과창을 보는 사람은 30초까지 기다림
     if (m.length > 1) { asked = 0; if (me.inv) LB.set({ inv: "" }); if (Date.now() >= autoAt) return hostStart(); }
     else {
       if (asked) { const x = people.find(p => p.id === me.inv); if (x && x.r === x.id && x.inv === NET.id && x.id < NET.id) return joinRoom(x.id); // 서로 동시에 도전 → 한쪽이 상대 방으로
@@ -579,7 +579,7 @@ function paintLobby() {
   if (me.r) {
     const m = mineRoom().sort((a, b) => (b.id === me.r) - (a.id === me.r)), host = me.r === NET.id, n = m.filter(p => p.s === 1).length, left = Math.max(0, Math.ceil((autoAt - Date.now()) / 1000)), x = asked && people.find(p => p.id === me.inv);
     $("lobSlots").innerHTML = Array.from({ length: MAXP }, (_, i) => m[i] ? `<li class="on"><b>${esc(m[i].n)}</b>${m[i].s === 2 ? "경기 중" : m[i].id === me.r ? "방장" : "준비 완료"}</li>` : "<li>빈자리</li>").join("");
-    $("lobWait").textContent = !host && m.length && m[0].id === me.r && m[0].s === 2 ? "방장이 경기 중이에요. 끝나면 같이 시작해요." : x ? `${x.n} 님의 대답을 기다리는 중` : n < 2 ? "같이 할 사람을 기다리는 중. 두 명부터 시작해요." : host ? `${left}초 뒤 저절로 시작해요.` : "방장이 곧 시작해요."; $("lobStart").hidden = !host || n < 2;
+    $("lobWait").textContent = !host && m.length && m[0].id === me.r && m[0].s === 2 ? "방장이 경기 중이에요. 끝나면 같이 시작해요." : x ? `${x.n} 님의 대답을 기다리는 중` : n < 2 ? "같이 할 사람을 기다리는 중. 두 명부터 시작해요." : host ? (m.some(p => p.id !== me.r && p.s === 2) ? `아직 돌아오지 않은 사람이 있어요. ${left}초 뒤 시작해요.` : `${left}초 뒤 저절로 시작해요.`) : "방장이 곧 시작해요."; $("lobStart").hidden = !host || n < 2;
   } else {
     const o = people.filter(p => p.id !== NET.id), w = store.get(WINS, null); $("lobCount").textContent = `지금 접속한 사람 ${o.length + 1}명` + (w && w.n ? `, 내 전적 ${w.n}판 ${w.w}승` : "");
     const html = o.map(p => { const h = p.r && people.find(q => q.id === p.r), n = p.r ? room(p.r).length : 0; return `<li><span>${esc(p.n)}</span><small>${p.s === 2 ? "경기 중" : p.r ? `방에서 대기 ${n}/${MAXP}` : "대기실"}</small>${p.s === 0 ? `<button class="lite" data-ask="${p.id}">도전</button>` : p.s === 1 && h && h.s === 1 && n < MAXP ? `<button class="lite" data-join="${p.r}">참가</button>` : ""}</li>`; }).join("") || '<li class="none">아직 다른 사람이 없어요. 친구를 초대하거나, 바로 붙기를 누르고 기다려 보세요.</li>';

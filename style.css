@@ -152,3 +152,9 @@ body:not(.tall) .lots .rv{--h:min(24dvh,calc((100dvh - 200px)/3 - 46px))}
   body:not(.tall) .lots .rv{--h:min(96px,calc((100dvh - 84px)/3 - 38px));min-width:76px;padding:3px}.lots .rv p{font-size:12px}
   body:not(.tall) #rivals.lots{gap:4px}
 }
+/* 폰 가로: 6명 결과가 버튼까지 한 화면에 들어오게 */
+@media (max-height:430px){
+  #pResult{padding-top:8px;padding-bottom:10px}#pResult h2{margin:0;font-size:26px}#pResult .lead{margin:2px 0;font-size:15px}
+  #resList ol{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);grid-auto-flow:column;column-gap:18px;font-size:17px}#resList li{padding:3px 2px}
+  #pResult .two button{padding-top:9px;padding-bottom:9px}
+}
