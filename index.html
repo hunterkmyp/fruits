@@ -13,7 +13,7 @@
 <meta property="og:description" content="같은 과일끼리 붙여 수박을 만드는 게임">
 <meta property="og:image" content="https://hunterkmyp.github.io/fruits/assets/og.jpg">
 <meta property="og:url" content="https://hunterkmyp.github.io/fruits/">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="game">
@@ -75,23 +75,27 @@
   <div class="board" id="pLobby" hidden>
     <h2>배틀</h2>
     <form id="lobForm"><p class="lead">접속한 사람끼리 동시에 겨룹니다. 사과부터 큰 과일을 만들수록 상대에게 밤송이가 많이 떨어져요. 끝까지 버티면 이깁니다.</p>
-      <div class="line"><input id="lobNick" maxlength="12" placeholder="닉네임 (12자까지)" autocomplete="off" aria-label="닉네임"><button class="lite" id="lobGo">들어가기</button></div></form>
+      <div class="line"><input id="lobNick" maxlength="12" placeholder="닉네임 (12자까지)" autocomplete="off" aria-label="닉네임"><button class="lite" id="lobGo">들어가기</button></div>
+      <div class="bots"><p>혼자라면 컴퓨터와 겨뤄 보세요. 인터넷 없이도 됩니다.</p>
+        <div class="opt"><span>상대</span><span class="seg"><button type="button" data-bots="1">1명</button><button type="button" data-bots="2">2명</button><button type="button" data-bots="3">3명</button></span></div>
+        <div class="opt"><span>실력</span><span class="seg"><button type="button" data-level="0">쉬움</button><button type="button" data-level="1">보통</button><button type="button" data-level="2">어려움</button></span></div>
+        <button type="button" class="go battle-go" id="botGo">컴퓨터와 겨루기</button></div></form>
     <div id="lobIn" hidden>
       <div id="lobInv" class="invite" hidden><p id="lobInvText"></p><div class="two"><button class="lite" id="lobNo">다음에</button><button class="go" id="lobYes">받기</button></div></div>
-      <div id="lobAll"><p class="lead" id="lobCount"></p><ul id="lobList" class="people"></ul><button class="go" id="lobQuick">아무나와 바로 붙기</button></div>
-      <div id="lobRoom" hidden><ul id="lobSlots" class="slots"></ul><p class="lead" id="lobWait"></p><button class="go" id="lobStart" hidden>지금 시작</button><button class="lite wide" id="lobLeave">방에서 나가기</button></div>
+      <div id="lobAll"><p class="lead" id="lobCount"></p><ul id="lobList" class="people"></ul><button class="go" id="lobQuick">아무나와 바로 붙기</button><button class="lite wide" id="lobInvite">친구 초대하기</button></div>
+      <div id="lobRoom" hidden><ul id="lobSlots" class="slots"></ul><p class="lead" id="lobWait"></p><button class="go" id="lobStart" hidden>지금 시작</button><button class="lite wide" id="lobShare">친구 초대하기</button><button class="lite wide" id="lobLeave">방에서 나가기</button></div>
     </div>
     <p id="lobMsg" role="status"></p>
     <button class="lite wide" id="lobBack">처음 화면으로</button>
   </div>
-  <div class="board" id="pQuit" hidden><h2>배틀에서 나갈까요?</h2><p class="lead">배틀은 멈추지 않아요.</p><div class="two"><button class="lite" id="quitBtn">기권하기</button><button class="go" id="stayBtn">계속하기</button></div></div>
+  <div class="board" id="pQuit" hidden><h2>배틀에서 나갈까요?</h2><p class="lead" id="quitInfo"></p><div class="two"><button class="lite" id="quitBtn">기권하기</button><button class="go" id="stayBtn">계속하기</button></div></div>
   <div class="board" id="pResult" hidden><h2 id="resTitle"></h2><p class="lead" id="resInfo"></p><div class="rank" id="resList"></div><div class="two"><button class="lite" id="resHome">그만하기</button><button class="go" id="againRoom">한 판 더</button></div></div>
 </div>
 
 <script src="lib/planck.min.js"></script>
 <script src="audio.js"></script>
 <script src="rank.js"></script>
-<script src="net.js?v=3"></script>
-<script src="game.js?v=3"></script>
+<script src="net.js?v=4"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>

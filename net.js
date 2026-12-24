@@ -4,7 +4,7 @@
   const BASE = window.FP_RANK_BASE || "https://firestore.googleapis.com/v1/";
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const id = (() => { const u = new Uint8Array(8); crypto.getRandomValues(u); return Array.from(u, b => b.toString(16).padStart(2, "0")).join(""); })(); // 창마다 다른 번호
-  let off = 0; const now = () => Date.now() + off; // 서버 시계
+  let off = 0, rtt = 1e9; const now = () => Date.now() + off; // 서버 시계
   async function call(method, path, body, keepalive) {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), 7000);
     try {
@@ -16,7 +16,7 @@
   const enc = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? { integerValue: String(v) } : { stringValue: v }]));
   const put = async (path, o, ka) => {
     const a = Date.now(), r = await call("POST", ":commit", { writes: [{ update: { name: `${DB}/${path}`, fields: enc(o) }, updateTransforms: [{ fieldPath: "t", setToServerValue: "REQUEST_TIME" }] }] }, ka), b = Date.now();
-    const s = Date.parse(r.commitTime); if (s) off = s - (a + b) / 2;
+    const s = Date.parse(r.commitTime); if (s && b - a < rtt * 1.5) { rtt = Math.min(rtt, b - a); off = s - (a + b) / 2; } // 느린 응답으로 시계가 흔들리지 않게
   };
   const del = path => call("DELETE", "/" + path).catch(() => {});
   const get = async path => { try { return (await call("GET", "/" + path)).fields.d.stringValue; } catch (e) { if (e.status === 404) return ""; throw e; } };
@@ -46,6 +46,7 @@
       })();
     },
     set(o) { if (!me) return; Object.assign(me, o); dirty = true; if (wake) wake(); },
+    poke() { if (me) { dirty = true; if (wake) wake(); } }, // 화면으로 돌아오면 바로 다시 알림
     get me() { return me; },
     leave() { if (!me) return; run++; const o = { ...me, r: "", s: -1, inv: "", pl: "" }; me = null; put("on/" + id, o, true).catch(() => {}); }
   };

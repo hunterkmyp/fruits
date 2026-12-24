@@ -90,7 +90,7 @@ function step() {
   for (const o of fruits) { o.over = o.age > 1.2 && o.y - TIERS[o.t].r < LINE; over = over || o.over; }
   const before = g.danger;
   g.danger = over ? g.danger + DT : Math.max(0, g.danger - DT * 3);
-  if (B) burrs();
+  if (B) burrTick(B, () => elapsed() / 1000, n => { snd.fx("shake"); buzz([30, 30, 30]); quake = Math.max(quake, 5); for (const [x, y] of burrSpots(n)) addFruit(BURR, x, y, Math.random() * 6, 0, 4); });
   if (over && Math.floor(before * 2) !== Math.floor(g.danger * 2) && g.danger > .4) snd.fx("tick");
   if (g.danger >= LIMIT) finish();
 }
@@ -355,7 +355,7 @@ const ATK = { 5: 1, 6: 2, 7: 3, 8: 4, 9: 6, 10: 8 };   // 만든 과일 → 보�
 const b36 = (n, w) => Math.max(0, Math.min(36 ** w - 1, Math.round(n))).toString(36).padStart(w, "0");
 const elapsed = () => NET.now() - B.t0;
 function menuButtons() { const s = validSave(); $("contBtn").hidden = !s; $("startBtn").textContent = s ? "새로 시작하기" : "시작하기"; $("startBtn").className = s ? "lite wide" : "go"; }
-function menu() { B = null; clearAll(); g = newGame(); shown = 0; mode = "menu"; snd.play(false); rivals(); menuButtons(); show("pStart"); ui(); }
+function menu() { B = null; clearAll(); g = newGame(); shown = 0; mode = "menu"; awake(false); optUI(); snd.play(false); rivals(); menuButtons(); show("pStart"); ui(); }
 
 // 과일이 합쳐진 자리 가까이의 밤송이를 터뜨림
 function burst(x, y, R) { for (const o of fruits) if (o.t === BURR && !o.dead && Math.hypot(o.x - x, o.y - y) < R + TIERS[BURR].r) { splash(o.x, o.y, BURR, 12); ring(o.x, o.y, 34, "#d3cf78"); kill(o); } }
@@ -364,42 +364,106 @@ function attack(n, x, y) {
   if (!B || B.out || n < 1) return; const block = Math.min(B.queue, n); B.queue -= block; n -= block;
   if (block) pop(x, y + 30, `${block}개 막음`, 22, "#bfe8ff"); if (!n) return;
   const live = [...B.peers.values()].filter(p => !p.out); if (!live.length) return;
-  const p = live[Math.floor(Math.random() * live.length)]; B.atk[p.id] = (B.atk[p.id] || 0) + n; p.hit = 1; pop(x, y + 30, `밤송이 ${n}개 발사!`, 24, "#ffe08a"); snd.fx("swap");
+  const p = live[Math.floor(Math.random() * live.length)]; if (p.bot) hurt(p.bot, n); else B.atk[p.id] = (B.atk[p.id] || 0) + n; p.hit = 1; fly(n, p, x, y); pop(x, y + 30, `밤송이 ${n}개 발사!`, 24, "#ffe08a"); snd.fx("swap");
 }
-function burrs() { // 받은 밤송이는 3초 뒤부터 떨어짐. 2분이 지나면 저절로도 떨어져 끝이 남
-  const s = elapsed() / 1000, gap = s > 360 ? 2.5 : s > 240 ? 5 : s > 120 ? 11 : 0;
-  if (gap && (B.auto += DT) > gap) { B.auto = 0; if (!B.queue) B.qT = 1.5; B.queue++; }
-  if (B.queue < 1) return; if ((B.qT -= DT) > 0) return;
-  const n = Math.min(5, B.queue), w = (W - 50) / n; B.queue -= n; B.qT = 3; snd.fx("shake"); buzz([30, 30, 30]); quake = Math.max(quake, 5);
-  for (let i = 0; i < n; i++) addFruit(BURR, 25 + w * (i + .15 + Math.random() * .7), 20 - Math.random() * 30, Math.random() * 6, 0, 4);
+const frozen = () => !!(B && B.local && !$("pQuit").hidden); // 컴퓨터와 할 때는 나가기 창에서 멈춤
+const hurt = (q, n) => { if (q.queue < 1) q.qT = 3; q.queue += n; };
+const burrSpots = n => { const w = (W - 50) / n; return Array.from({ length: n }, (_, i) => [25 + w * (i + .15 + Math.random() * .7), 20 - Math.random() * 30]); };
+function burrTick(q, sec, fall) { // 받은 밤송이는 3초 뒤부터 떨어짐. 2분이 지나면 저절로도 떨어져 끝이 남
+  const s = sec(), gap = s > 360 ? 2.5 : s > 240 ? 5 : s > 120 ? 11 : 0;
+  if (gap && (q.auto += DT) > gap) { q.auto = 0; if (q.queue < 1) q.qT = 1.5; q.queue++; }
+  if (q.queue < 1 || (q.qT -= DT) > 0) return; const n = Math.min(5, q.queue); q.queue -= n; q.qT = 3; fall(n);
 }
+// 밤송이가 상대 화면으로(또는 상대 화면에서) 날아감
+function fly(n, p, x, y, back) {
+  if (calm || !p.cv || !p.cv.animate) return; const a = cv.getBoundingClientRect(), b = p.cv.getBoundingClientRect(), k = a.width / VW;
+  const me = [a.left + ((back ? W / 2 : x) - VX) * k, a.top + ((back ? LINE + 24 : y) - VY) * k], it = [b.left + b.width / 2, b.top + b.height * .3], [f, t] = back ? [it, me] : [me, it];
+  for (let i = 0; i < Math.min(n, 6); i++) {
+    const e = document.createElement("img"); e.src = img[BURR].src; e.className = "fly"; document.body.append(e); const j = (i - 2) * 12;
+    const an = e.animate([{ transform: `translate(${f[0]}px,${f[1]}px) scale(.7)` }, { transform: `translate(${(f[0] + t[0]) / 2 + j}px,${Math.min(f[1], t[1]) - 50 + j}px) scale(1.15) rotate(200deg)` }, { transform: `translate(${t[0]}px,${t[1]}px) scale(.45) rotate(400deg)` }], { duration: 520, delay: i * 55, easing: "ease-in-out", fill: "backwards" });
+    an.onfinish = an.oncancel = () => e.remove();
+  }
+}
+function hitMe(p, n) { if (!B || B.out || mode === "end") return; hurt(B, n); p.shot = 1; fly(n, p, 0, 0, true); snd.fx("tick"); }
 const packState = () => JSON.stringify({ k: ++B.seq, s: g.score, o: B.out ? 1 : 0, ot: B.ot, a: B.atk, q: B.queue, d: g.danger > .3 ? 1 : 0, c: mode === "play" ? g.cur : -1, x: Math.round(aimShown), f: fruits.slice(0, 160).map(o => o.t.toString(36) + b36(o.id, 2) + b36(o.x, 2) + b36(o.y + 200, 2) + b36(((o.a % 6.2832) + 6.2832) % 6.2832 / 6.2832 * 35, 1)).join("") });
 function onPeer(id, m) {
   const p = B && B.peers.get(id); if (!p || !Number.isInteger(m.k) || m.k <= p.k || typeof m.f !== "string") return;
-  p.k = m.k; p.at = Date.now(); p.seen = true; p.s = Math.max(0, Math.min(1e7, m.s | 0)); p.d = m.d ? 1 : 0; p.c = m.c >= 0 && m.c < SPAWN ? m.c : -1; p.x = Math.max(0, Math.min(W, +m.x || 0));
+  const b4 = p.s + "" + p.ot; p.k = m.k; p.at = Date.now(); p.seen = true; p.s = Math.max(0, Math.min(1e7, m.s | 0)); p.d = m.d ? 1 : 0; p.c = m.c >= 0 && m.c < SPAWN ? m.c : -1; p.x = Math.max(0, Math.min(W, +m.x || 0));
   if (m.o && !p.out) { p.out = true; p.ot = Math.max(1, +m.ot || 0); snd.fx("over"); }
-  const mine = Math.min(9999, (m.a && m.a[NET.id]) | 0); if (mine > p.got) { const n = Math.min(40, mine - p.got); p.got = mine; if (!B.out && mode !== "end") { if (!B.queue) B.qT = 3; B.queue += n; p.shot = 1; snd.fx("tick"); } }
+  const mine = Math.min(9999, (m.a && m.a[NET.id]) | 0); if (mine > p.got) { const n = Math.min(40, mine - p.got); p.got = mine; hitMe(p, n); }
   const next = new Map(); for (let i = 0; i + 8 <= m.f.length && i < 1280; i += 8) {
     const t = parseInt(m.f[i], 36), k = m.f.slice(i + 1, i + 3); if (!(t <= BURR)) continue;
     const x = parseInt(m.f.slice(i + 3, i + 5), 36), y = parseInt(m.f.slice(i + 5, i + 7), 36) - 200, a = parseInt(m.f[i + 7], 36) / 35 * 6.2832, o = p.f.get(k); if (!Number.isFinite(x + y + a)) continue;
     next.set(k, o && o.t === t ? Object.assign(o, { tx: x, ty: y, ta: a }) : { t, x, y, a, tx: x, ty: y, ta: a });
-  } p.f = next;
+  } p.f = next; if (b4 !== p.s + "" + p.ot && !$("pResult").hidden) paintResult();
 }
 function battleOut() { if (!B || B.out) return; B.out = true; B.ot = Math.max(1, Math.round(elapsed())); B.queue = 0; }
-function hiddenInBattle() { if (document.hidden) { B.hid = Date.now(); snd.play(false); } else { awayCheck(); B.hid = 0; if (mode === "play") snd.play(true); } }
+function hiddenInBattle() { if (B.local) { if (document.hidden) { snd.play(false); if ($("pQuit").hidden && !B.done) quitAsk(); } else if (mode === "play") snd.play(true); return; }
+  if (document.hidden) { B.hid = Date.now(); snd.play(false); } else { awayCheck(); B.hid = 0; if (mode === "play") snd.play(true); } }
 function awayCheck() { if (B && B.hid && !B.out && !B.done && Date.now() - B.hid > 10000) { finish(); B.away = true; } } // 10초 넘게 자리를 비우면 탈락
-function startBattle(mid, t0, list) { // list = [{id, n}] 나 포함
-  let s = 7; for (const c of mid) s = Math.imul(s ^ c.charCodeAt(0), 16777619) >>> 0;
-  B = { mid, t0, list, rng: () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, peers: new Map(), atk: {}, queue: 0, qT: 0, auto: 0, seq: 0, out: false, ot: 0, hid: 0, done: false };
-  for (const p of list) if (p.id !== NET.id) B.peers.set(p.id, { id: p.id, n: p.n, k: 0, s: 0, d: 0, c: -1, x: W / 2, f: new Map(), out: false, ot: 0, got: 0, at: Date.now() + Math.max(0, t0 - NET.now()) + 6000, hit: 0, shot: 0 });
-  clearAll(); g = newGame(); shown = 0; mode = "ready"; B.link = NET.match(mid, [...B.peers.keys()], () => { awayCheck(); return packState(); }, onPeer); const link = B.link; setTimeout(() => { if (B && B.link === link && document.hidden) hiddenInBattle(); }, 0);
+const gen = mid => { let s = 7; for (const c of mid) s = Math.imul(s ^ c.charCodeAt(0), 16777619) >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+function startBattle(mid, t0, list, level) { // list = [{id, n}] 나 포함. level 이 있으면 컴퓨터와
+  const local = level !== undefined;
+  B = { mid, t0, list, local, level, nick: opt.nick || "나", rng: gen(mid), peers: new Map(), atk: {}, queue: 0, qT: 0, auto: 0, seq: 0, out: false, ot: 0, hid: 0, done: false };
+  for (const p of list) if (p.id !== NET.id) B.peers.set(p.id, { id: p.id, n: p.n, k: 0, s: 0, d: 0, c: -1, x: W / 2, f: new Map(), out: false, ot: 0, got: 0, at: Date.now() + Math.max(0, t0 - NET.now()) + 6000, hit: 0, shot: 0, seen: local, bot: local ? makeBot(level, gen(mid)) : null });
+  clearAll(); g = newGame(); shown = 0; mode = "ready"; awake(true); snd.setSong("upbeat");
+  B.link = local ? { direct: 0, close() {} } : NET.match(mid, [...B.peers.keys()], () => { awayCheck(); return packState(); }, onPeer); const link = B.link; setTimeout(() => { if (B && B.link === link && document.hidden) hiddenInBattle(); }, 0);
   snd.unlock(); show(null); rivals(); ui(); if (ready) layout();
 }
-const standing = () => [{ id: NET.id, n: opt.nick, s: g.score, out: B.out, ot: B.ot, me: true }, ...B.peers.values()].sort((a, b) => a.out - b.out || b.ot - a.ot || b.s - a.s);
+// 겨루는 동안 폰 화면이 꺼지지 않게
+let lock = null; async function awake(on) { try { if (on && navigator.wakeLock && !document.hidden) { if (!lock || lock.released) { const l = await navigator.wakeLock.request("screen"); if (B) lock = l; else l.release(); } } else if (!on && lock) { lock.release(); lock = null; } } catch {} }
+
+/* 컴퓨터 상대: 같은 규칙의 상자를 하나 더 계산함 */
+const LEVELS = [{ n: "쉬움", wait: 2.1, slip: .45, see: 0 }, { n: "보통", wait: 1.45, slip: .15, see: .6 }, { n: "어려움", wait: 1.0, slip: 0, see: 1 }];
+const BOTS = ["밤톨이", "도토리", "솔방울"];
+function makeBot(level, rng) {
+  const L = LEVELS[level], w = new pl.World({ gravity: V(0, 50), allowSleep: true }), wall = w.createBody(), ef = { friction: .1, restitution: .05 }, r5 = () => Math.floor(rng() * SPAWN);
+  wall.createFixture(pl.Box(20, 5, V(W / 2 / S, H / S + 5)), { friction: .35, restitution: .05 }); wall.createFixture(pl.Box(5, 40, V(-5, H / 2 / S)), ef); wall.createFixture(pl.Box(5, 40, V(W / S + 5, H / 2 / S)), ef);
+  const q = { f: [], score: 0, danger: 0, combo: 0, comboT: 0, cur: r5(), next: r5(), queue: 0, qT: 0, auto: 0, wait: L.wait, x: W / 2, dead: false };
+  const set = (o, r) => { if (o.fx) o.body.destroyFixture(o.fx); o.fx = o.body.createFixture(pl.Circle(r / S), { density: 1, friction: .3, restitution: .12 }); };
+  const add = (t, x, y, vy, grow) => { const body = w.createBody({ type: "dynamic", position: V(x / S, y / S), linearVelocity: V(0, vy), angularDamping: .6, linearDamping: .05 }), o = { t, body, x, y, a: 0, tx: x, ty: y, ta: 0, age: 0, grow: grow ? 0 : 1 }; body.setUserData(o); set(o, TIERS[t].r * (grow ? .72 : 1)); q.f.push(o); return o; };
+  const rest = (x, r) => { let y = H - r, on = null; for (const o of q.f) { const R = TIERS[o.t].r + r, dx = o.x - x; if (Math.abs(dx) < R) { const v = o.y - Math.sqrt(R * R - dx * dx); if (v < y) { y = v; on = o; } } } return [y, on]; };
+  function choose() { // 놓을 자리마다 점수를 매김: 같은 과일에 닿으면 좋고, 높으면 나쁨
+    const t = q.cur, r = TIERS[t].r; if (Math.random() < L.slip) return r + Math.random() * (W - 2 * r); let bx = W / 2, bs = -1e9;
+    for (let i = 0; i <= 28; i++) {
+      const x = r + 1 + (W - 2 * r - 2) * i / 28, [y, on] = rest(x, r); let v = y * .35 + Math.random() * 6;
+      for (const o of q.f) { const d = Math.hypot(o.x - x, o.y - y) - TIERS[o.t].r - r; if (d > 14) continue; if (o.t === t) v += 130 + (o === on ? 30 : 0); else if (o.t === t + 1) v += 26 * L.see; else if (o.t !== BURR && o.t > t + 2) v -= 5 * L.see; }
+      if (on && on.t < t) v -= 34 * L.see; if (y - r < LINE + 20) v -= 200; if (v > bs) { bs = v; bx = x; }
+    } return bx;
+  }
+  q.step = (sec, fire) => {
+    if (q.comboT > 0 && (q.comboT -= DT) <= 0) q.combo = 0; w.step(DT, 8, 6);
+    for (const o of q.f) { const p = o.body.getPosition(); o.age += DT; o.x = o.tx = p.x * S; o.y = o.ty = p.y * S; o.a = o.ta = o.body.getAngle(); if (o.grow < 1) { o.grow = Math.min(1, o.grow + DT / .14); set(o, TIERS[o.t].r * (.72 + .28 * o.grow)); } }
+    const pairs = []; for (let c = w.getContactList(); c; c = c.getNext()) { if (!c.isTouching()) continue; const a = c.getFixtureA().getBody().getUserData(), b = c.getFixtureB().getBody().getUserData(); if (!a || !b || a.used || b.used || a.t !== b.t || a.t === BURR || a.grow < .6 || b.grow < .6) continue; a.used = b.used = true; pairs.push([a, b]); }
+    for (const [a, b] of pairs) {
+      const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, n = a.t + 1; q.combo++; q.comboT = 1.25; const R = n > TOP ? 170 : TIERS[n].r; w.destroyBody(a.body); w.destroyBody(b.body);
+      for (const o of q.f) if (o.t === BURR && !o.used && Math.hypot(o.x - x, o.y - y) < R + 12 + TIERS[BURR].r) { o.used = true; w.destroyBody(o.body); }
+      if (n > TOP) q.score += 500; else { add(n, Math.max(R * .8, Math.min(W - R * .8, x)), Math.min(H - R * .74, y), -2.2, true).age = Math.min(a.age, b.age, .9); q.score += TIERS[n].pts * Math.min(q.combo, 5); }
+      let k = n > TOP ? 12 : (ATK[n] || 0) + (q.combo > 2 ? 1 : 0); const cut = Math.min(k, q.queue); q.queue -= cut; k -= cut; if (k) fire(k);
+    }
+    if (pairs.length) q.f = q.f.filter(o => !o.used);
+    burrTick(q, sec, n => { for (const [x, y] of burrSpots(n)) add(BURR, x, y, 4); });
+    const over = q.f.some(o => o.age > 1.2 && o.y - TIERS[o.t].r < LINE); q.danger = over ? q.danger + DT : Math.max(0, q.danger - DT * 3); if (q.danger >= LIMIT) { q.dead = true; return; }
+    if ((q.wait -= DT) <= .35 && !q.pick) { q.pick = true; q.x = choose(); } if (q.wait <= 0) { add(q.cur, q.x, DROP_Y, 3); q.cur = q.next; q.next = r5(); q.pick = false; q.wait = L.wait * (.8 + Math.random() * .4); }
+  };
+  return q;
+}
+let botAcc = 0;
+function stepBots(dt) {
+  botAcc = Math.min(.2, botAcc + dt); while (botAcc >= DT) { botAcc -= DT;
+    for (const p of B.peers.values()) { if (p.out) continue; const q = p.bot;
+      q.step(() => elapsed() / 1000, n => { const t = [...B.peers.values()].filter(o => o !== p && !o.out); if (!B.out) t.push(null); if (!t.length) return; const o = t[Math.floor(Math.random() * t.length)]; if (o) { hurt(o.bot, n); o.hit = 1; } else hitMe(p, n); });
+      p.s = q.score; p.d = q.danger > .3 ? 1 : 0; p.c = q.cur; p.x = q.x; p.f = q.f; p.at = Date.now(); if (q.dead) { p.out = true; p.ot = Math.max(1, Math.round(elapsed())); p.c = -1; snd.fx("over"); }
+    } }
+}
+function startLocal(n, level) { startBattle("c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), NET.now() + 3300, [{ id: NET.id }, ...BOTS.slice(0, n).map((b, i) => ({ id: "bot" + i, n: b }))], level); }
+const standing = () => [{ id: NET.id, n: B.nick, s: g.score, out: B.out, ot: B.ot, me: true }, ...B.peers.values()].sort((a, b) => a.out - b.out || b.ot - a.ot || b.s - a.s);
 function battleFrame(dt) {
+  if (frozen()) { B.t0 += dt * 1000; return drawRivals(0); }
+  if (B.local && !B.done && mode !== "ready") stepBots(dt);
   if (mode === "ready") { const n = Math.ceil(-elapsed() / 1000); if (n !== B.cnt) { B.cnt = n; if (n > 0 && n < 4) snd.fx("tick"); } if (n <= 0) { mode = "play"; snd.play(true); snd.fx("merge", 6, 1); pop(W / 2, 250, "시작!", 60, "#ffd23f"); ui(); } }
   if (!B.done && mode !== "ready") {
-    for (const p of B.peers.values()) if (!p.out && Date.now() - p.at > 15000) { p.out = p.gone = true; p.ot = Math.max(1, Math.round(elapsed())); }
+    for (const p of B.peers.values()) if (!p.out && !p.bot && Date.now() - p.at > 15000) { p.out = p.gone = true; p.ot = Math.max(1, Math.round(elapsed())); }
     const alive = [...B.peers.values()].filter(p => !p.out).length;
     if (!B.out && !alive) { B.done = true; mode = "end"; holding = picking = false; snd.play(false); snd.fx("melon"); buzz([40, 40, 80]); for (const o of fruits) { o.wow = 1e9; o.over = false; } for (let i = 0; i < 6; i++) splash(60 + i * 60, 160, i + 3, 16); if (!$("pQuit").hidden) show(null); setTimeout(result, 1500, B); }
     else if (B.out && mode === "watch" && alive < 2) { B.done = true; setTimeout(result, 500, B); }
@@ -407,12 +471,19 @@ function battleFrame(dt) {
   drawRivals(dt);
 }
 function result(b) {
-  if (B !== b) return; const l = standing(), i = l.findIndex(p => p.me); mode = "end"; b.link.close();
-  $("resTitle").textContent = i === 0 ? "1등! 이겼어요" : `${i + 1}등이에요`; $("resInfo").textContent = b.away ? "자리를 오래 비워서 탈락했어요." : i === 0 ? "끝까지 버틴 과일 대장!" : "오래 버틴 순서예요. 사과부터 큰 과일을 만들수록 밤송이를 많이 보내요.";
-  $("resList").innerHTML = "<ol>" + l.map((p, k) => `<li class="${p.me ? "me" : ""}"><span>${k + 1}</span><span>${esc(p.n)}${p.gone ? " (연결 끊김)" : ""}</span><span>${num(p.s)}</span></li>`).join("") + "</ol>"; show("pResult"); ui();
+  if (B !== b) return; mode = "end"; setTimeout(() => b.link.close(), 9000); // 늦게 오는 마지막 점수까지 받고 닫음
+  if (!b.local) { const w = store.get(WINS, { w: 0, n: 0 }); w.n++; if (!b.out) w.w++; store.set(WINS, w); }
+  paintResult(); show("pResult"); ui();
 }
-function quitAsk() { if (!$("pQuit").hidden) return show(null); if (mode === "play" || mode === "watch" || mode === "ending") { holding = picking = false; $("quitBtn").textContent = B.out ? "나가기" : "기권하기"; show("pQuit"); } }
-function backToRoom() { if (B && B.link) B.link.close(); menu(); show("pLobby"); LB.set({ s: LB.me && LB.me.r ? 1 : 0, go: LB.me && LB.me.r === NET.id ? LB.me.go : 0 }); paintLobby(); }
+function paintResult() {
+  const l = standing(), i = l.findIndex(p => p.me);
+  $("resTitle").textContent = i === 0 ? "1등! 이겼어요" : `${i + 1}등이에요`; $("resInfo").textContent = B.away ? "자리를 오래 비워서 탈락했어요." : i === 0 ? "끝까지 버틴 과일 대장!" : "오래 버틴 순서예요. 사과부터 큰 과일을 만들수록 밤송이를 많이 보내요.";
+  $("resList").innerHTML = "<ol>" + l.map((p, k) => `<li class="${p.me ? "me" : ""}"><span>${k + 1}</span><span>${esc(p.n)}${p.gone ? " (연결 끊김)" : ""}</span><span>${num(p.s)}</span></li>`).join("") + "</ol>";
+}
+function quitAsk() { if (!$("pQuit").hidden) return show(null); if (mode === "play" || mode === "watch" || mode === "ending") { holding = picking = false; $("quitBtn").textContent = B.out || B.local ? "나가기" : "기권하기"; $("quitInfo").textContent = B.local ? "컴퓨터도 같이 멈춰 있어요." : "배틀은 멈추지 않아요.";  show("pQuit"); } }
+function backToRoom() {
+  if (B && B.local) { const n = B.peers.size, l = B.level; return startLocal(n, l); }
+  if (B && B.link) B.link.close(); menu(); show("pLobby"); LB.set({ s: LB.me && LB.me.r ? 1 : 0, go: LB.me && LB.me.r === NET.id ? LB.me.go : 0 }); paintLobby(); }
 function drawBattle() {
   if (mode === "ready") { const n = Math.ceil(-elapsed() / 1000); label(n > 3 ? "준비!" : String(Math.max(1, n)), W / 2, 270, n > 3 ? 70 : 120, "#ffd23f"); }
   if (mode === "watch" && !B.done) { label("구경하는 중", W / 2, 260, 40, "#fff"); label("남은 사람이 겨루고 있어요", W / 2, 302, 22, "#fff"); }
@@ -424,7 +495,7 @@ function drawBattle() {
 /* 상대 화면(작게) */
 function rivals() {
   const el = $("rivals"), on = !!B; document.body.classList.toggle("battle", on); el.hidden = !on; if (!on) { el.innerHTML = ""; if (ready) layout(); return; }
-  el.style.setProperty("--n", B.peers.size); el.innerHTML = [...B.peers.values()].map(p => `<div class="rv" data-id="${p.id}"><canvas></canvas><p><span>${esc(p.n)}</span><b>0</b></p></div>`).join("");
+  el.style.setProperty("--n", B.peers.size); el.classList.toggle("many", B.peers.size > 2); el.innerHTML = [...B.peers.values()].map(p => `<div class="rv" data-id="${p.id}"><canvas></canvas><p><span>${esc(p.n)}</span><b>0</b></p></div>`).join("");
   for (const d of el.children) { const p = B.peers.get(d.dataset.id); p.el = d; p.cv = d.querySelector("canvas"); p.sc = d.querySelector("b"); }
 }
 function drawRivals(dt) {
@@ -439,30 +510,36 @@ function drawRivals(dt) {
       if (p.hit > 0) { p.hit -= dt * 1.6; ctx.globalAlpha = Math.max(0, p.hit); ctx.fillStyle = "#ffd23f"; ctx.fillRect(0, -30, W, H + 30); ctx.globalAlpha = 1; }
       if (p.out || !p.seen) { ctx.fillStyle = p.out ? "rgba(43,26,16,.55)" : "rgba(43,26,16,.2)"; ctx.fillRect(0, -30, W, H + 30); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round"; label(p.gone ? "끊김" : p.out ? "탈락" : "연결 중", W / 2, H / 2 - 20, 96, "#fff"); }
     } finally { ctx = back; }
-    const s = num(p.s); if (p.sc.textContent !== s) p.sc.textContent = s; if (p.shot > 0) p.shot -= dt; p.el.classList.toggle("shot", p.shot > 0); p.el.classList.toggle("bad", !!p.d && !p.out);
+    const s = num(p.s); /* 점수 */ if (p.sc.textContent !== s) p.sc.textContent = s; if (p.shot > 0) p.shot -= dt; p.el.classList.toggle("shot", p.shot > 0); p.el.classList.toggle("bad", !!p.d && !p.out);
   }
 }
 
 /* 대기실 */
+const WINS = "fruit_pop_battle_v1", HOME = location.protocol === "https:" ? location.origin + location.pathname : "https://hunterkmyp.github.io/fruits/";
+let guestOf = (location.hash.match(/^#r=([0-9a-f]{16})$/) || [])[1] || "", guestAt = 0, hostSeen = 0; // 초대 링크로 들어온 방
 let people = [], lastGo = 0, invited = null, asked = 0, autoAt = 0, autoKey = "", quick = false, no = {}, joinedAt = 0;
 const room = r => people.filter(p => p.r === r && r), mineRoom = () => LB.me && LB.me.r ? room(LB.me.r) : [];
 const lobbyMsg = s => { $("lobMsg").textContent = s; };
 async function enterLobby(e) {
   e.preventDefault(); const n = $("lobNick").value.replace(/\s+/g, " ").trim(); if (!n) { lobbyMsg("닉네임을 적어 주세요."); $("lobNick").focus(); return; }
   snd.unlock(); opt.nick = n; saveOpt(); $("lobGo").disabled = true; lobbyMsg("접속하는 중");
-  try { await LB.enter(n, onLobby, () => lobbyMsg("연결이 불안정해요. 다시 연결하고 있어요.")); lobbyMsg(""); paintLobby(); }
+  try { await LB.enter(n, onLobby, () => lobbyMsg("연결이 불안정해요. 다시 연결하고 있어요.")); lobbyMsg(guestOf ? "초대한 친구의 방을 찾는 중" : ""); guestAt = Date.now(); paintLobby(); }
   catch (x) { LB.leave(); lobbyMsg(x.status === 403 ? "배틀 서버가 아직 열리지 않았어요. Firebase 규칙을 게시해야 합니다." : x.status === 429 ? "오늘 무료 사용량을 다 썼어요. 내일 다시 할 수 있어요." : "연결되지 않았어요. 인터넷을 확인하고 다시 눌러 주세요."); }
   $("lobGo").disabled = false;
 }
-function joinRoom(r) { joinedAt = Date.now(); const h = people.find(p => p.id === r); lastGo = Math.max(lastGo, h ? h.go : 0); invited = null; asked = 0; LB.set({ r, s: 1, inv: "", pl: "" }); paintLobby(); }
+function joinRoom(r) { joinedAt = hostSeen = Date.now(); guestOf = ""; const h = people.find(p => p.id === r); lastGo = Math.max(lastGo, h ? h.go : 0); invited = null; asked = 0; LB.set({ r, s: 1, inv: "", pl: "" }); paintLobby(); }
 function leaveRoom() { quick = false; asked = 0; LB.set({ r: "", s: 0, inv: "", pl: "" }); paintLobby(); }
 const openRooms = () => people.filter(p => p.id !== NET.id && p.r === p.id && p.s === 1 && room(p.id).length < MAXP);
 function onLobby(list) {
   const me = LB.me; if (!me) return; people = list.filter(p => p.id !== NET.id); people.push({ id: NET.id, ...me }); if ($("lobMsg").textContent.startsWith("연결이 불안정")) lobbyMsg("");
   if (B) return;
+  if (guestOf && !me.r) { // 초대한 사람이 잠깐 다른 앱에 가 있을 수 있어 1분 기다림
+    const h = people.find(p => p.id === guestOf && p.r === p.id); if (h && h.s === 1 && room(h.id).length < MAXP) { lobbyMsg(""); return joinRoom(h.id); }
+    lobbyMsg(h ? "친구가 경기 중이에요. 끝나면 바로 들어갑니다." : "초대한 친구의 방을 찾는 중"); if (h) guestAt = Date.now(); else if (Date.now() - guestAt > 60000) { guestOf = ""; lobbyMsg("초대한 방이 닫혔어요. 다른 사람과 겨뤄 보세요."); }
+  }
   if (me.r && me.r !== NET.id) { // 손님: 방장이 시작했는지 봄
     const h = people.find(p => p.id === me.r);
-    if (!h || h.r !== h.id) { if (Date.now() - joinedAt > 6000) { leaveRoom(); lobbyMsg("방장이 나가서 방이 닫혔어요."); } }
+    if (h) hostSeen = Date.now(); if (h ? h.r !== h.id && Date.now() - joinedAt > 6000 : Date.now() - hostSeen > 25000) { { leaveRoom(); lobbyMsg("방장이 나가서 방이 닫혔어요."); } }
     else if (h.go > lastGo && NET.now() - h.go < 12000) { lastGo = h.go; const ids = h.pl.split(","); if (ids.includes(NET.id)) return go(h.id, h.go, ids); }
   } else if (me.r) { // 방장: 두 명이 모이면 10초 뒤 저절로 시작
     const m = room(NET.id).filter(p => p.s === 1).slice(0, MAXP), k = m.map(p => p.id).sort().join(); if (k !== autoKey) { autoKey = k; autoAt = Date.now() + 10000; }
@@ -478,7 +555,7 @@ function hostStart() {
   const m = [{ id: NET.id }, ...room(NET.id).filter(p => p.s === 1 && p.id !== NET.id)].slice(0, MAXP); if (m.length < 2 || B) return;
   const t = Math.round(NET.now()) + 5500, ids = m.map(p => p.id); lastGo = t; autoKey = ""; LB.set({ s: 2, go: t, pl: ids.join(), inv: "" }); go(NET.id, t, ids, true);
 }
-function go(host, t, ids, own) { quick = false; if (!own) LB.set({ s: 2 }); startBattle(host + "x" + t.toString(36), t, ids.map(i => ({ id: i, n: i === NET.id ? opt.nick : (people.find(p => p.id === i) || { n: "손님" }).n }))); }
+function go(host, t, ids, own) { quick = false; guestOf = ""; if (!own) LB.set({ s: 2 }); startBattle(host + "x" + t.toString(36), t, ids.map(i => ({ id: i, n: i === NET.id ? opt.nick : (people.find(p => p.id === i) || { n: "손님" }).n }))); }
 function paintLobby() {
   const me = LB.me, inn = !!me; $("lobForm").hidden = inn; $("lobIn").hidden = !inn; $("lobRoom").hidden = !inn || !me.r; $("lobAll").hidden = !inn || !!me.r; $("lobInv").hidden = !inn || !invited || !!me.r; if (!inn) return;
   if (invited) $("lobInvText").textContent = `${invited.n} 님이 도전했어요!`;
@@ -487,18 +564,29 @@ function paintLobby() {
     $("lobSlots").innerHTML = Array.from({ length: MAXP }, (_, i) => m[i] ? `<li class="on"><b>${esc(m[i].n)}</b>${m[i].s === 2 ? "경기 중" : m[i].id === me.r ? "방장" : "준비 완료"}</li>` : "<li>빈자리</li>").join("");
     $("lobWait").textContent = x ? `${x.n} 님의 대답을 기다리는 중` : n < 2 ? "같이 할 사람을 기다리는 중. 두 명부터 시작해요." : host ? `${left}초 뒤 저절로 시작해요.` : "방장이 곧 시작해요."; $("lobStart").hidden = !host || n < 2;
   } else {
-    const o = people.filter(p => p.id !== NET.id); $("lobCount").textContent = `지금 접속한 사람 ${o.length + 1}명`;
-    const html = o.map(p => { const h = p.r && people.find(q => q.id === p.r), n = p.r ? room(p.r).length : 0; return `<li><span>${esc(p.n)}</span><small>${p.s === 2 ? "경기 중" : p.r ? `방에서 대기 ${n}/${MAXP}` : "대기실"}</small>${p.s === 0 ? `<button class="lite" data-ask="${p.id}">도전</button>` : p.s === 1 && h && h.s === 1 && n < MAXP ? `<button class="lite" data-join="${p.r}">참가</button>` : ""}</li>`; }).join("") || '<li class="none">아직 다른 사람이 없어요. 친구에게 주소를 보내거나, 아래 단추를 누르고 기다려 보세요.</li>';
+    const o = people.filter(p => p.id !== NET.id), w = store.get(WINS, null); $("lobCount").textContent = `지금 접속한 사람 ${o.length + 1}명` + (w && w.n ? `, 내 전적 ${w.n}판 ${w.w}승` : "");
+    const html = o.map(p => { const h = p.r && people.find(q => q.id === p.r), n = p.r ? room(p.r).length : 0; return `<li><span>${esc(p.n)}</span><small>${p.s === 2 ? "경기 중" : p.r ? `방에서 대기 ${n}/${MAXP}` : "대기실"}</small>${p.s === 0 ? `<button class="lite" data-ask="${p.id}">도전</button>` : p.s === 1 && h && h.s === 1 && n < MAXP ? `<button class="lite" data-join="${p.r}">참가</button>` : ""}</li>`; }).join("") || '<li class="none">아직 다른 사람이 없어요. 친구를 초대하거나, 바로 붙기를 누르고 기다려 보세요.</li>';
     if ($("lobList")._h !== html) { $("lobList")._h = html; $("lobList").innerHTML = html; }
   }
 }
+async function invite() {
+  if (!LB.me) return; if (!LB.me.r) joinRoom(NET.id); const url = `${HOME}#r=${LB.me.r}`, b = $("lobShare"); let ok = "초대 주소를 복사했어요";
+  try { if (navigator.share && matchMedia("(pointer:coarse)").matches) { await navigator.share({ title: "과일팡 배틀", text: `${LB.me.n} 님이 과일팡 배틀에 초대했어요`, url }); ok = "초대를 보냈어요"; } else await navigator.clipboard.writeText(url); }
+  catch (e) { if (e && e.name === "AbortError") return; const t = document.createElement("textarea"); t.value = url; document.body.append(t); t.select(); let c = false; try { c = document.execCommand("copy"); } catch {} t.remove(); if (!c) return lobbyMsg("이 주소를 친구에게 보내세요: " + url); }
+  b.textContent = ok; setTimeout(() => b.textContent = "친구 초대하기", 1800);
+}
+click("lobShare", invite); click("lobInvite", invite);
+let botN = 1, botL = 1; const segs = () => { document.querySelectorAll("[data-bots]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.bots === botN)); document.querySelectorAll("[data-level]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.level === botL)); };
+document.querySelectorAll("[data-bots]").forEach(b => b.addEventListener("click", () => { botN = +b.dataset.bots; segs(); })); document.querySelectorAll("[data-level]").forEach(b => b.addEventListener("click", () => { botL = +b.dataset.level; segs(); })); segs();
+click("botGo", () => { const n = $("lobNick").value.replace(/\s+/g, " ").trim(); if (n) { opt.nick = n; saveOpt(); } startLocal(botN, botL); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { LB.poke(); if (B) awake(true); } });
 click("battleBtn", () => { $("lobNick").value = opt.nick; lobbyMsg(""); show("pLobby"); paintLobby(); });
 $("lobForm").addEventListener("submit", enterLobby);
 click("lobQuick", () => { const o = openRooms().filter(p => !p.inv)[0]; quick = true; lobbyMsg(""); o ? joinRoom(o.id) : joinRoom(NET.id); });
 click("lobStart", hostStart); click("lobLeave", leaveRoom); click("lobBack", () => { quick = false; invited = null; LB.leave(); show("pStart"); });
 $("lobList").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; lobbyMsg(""); if (b.dataset.join) joinRoom(b.dataset.join); else { joinRoom(NET.id); asked = Date.now(); LB.set({ inv: b.dataset.ask }); paintLobby(); } });
 click("lobYes", () => invited && joinRoom(invited.id)); click("lobNo", () => { if (!invited) return; no[invited.id] = Date.now() + 30000; LB.set({ inv: "-" + invited.id }); invited = null; paintLobby(); });
-click("stayBtn", () => show(null)); click("quitBtn", () => { battleOut(); backToRoom(); }); click("againRoom", backToRoom); click("resHome", () => { if (B && B.link) B.link.close(); LB.leave(); menu(); });
+click("stayBtn", () => show(null)); click("quitBtn", () => { if (B.local) return menu(); battleOut(); backToRoom(); }); click("againRoom", backToRoom); click("resHome", () => { if (B && B.link) B.link.close(); LB.leave(); menu(); });
 setInterval(() => { if (!$("pLobby").hidden && LB.me && LB.me.r) paintLobby(); }, 500);
 addEventListener("pagehide", () => { if (B && !B.out) battleOut(); if (B && B.link) B.link.close(); LB.leave(); });
 
@@ -507,7 +595,7 @@ let last = 0, acc = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
   if (mode === "play") { const v = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); if (v) aim = clampAim(g.cur) + v * 330 * dt; }
-  if (mode === "play" || mode === "ending") { acc += dt; while (acc >= DT) { step(); acc -= DT; if (mode !== "play" && mode !== "ending") break; } }
+  if ((mode === "play" || mode === "ending") && !frozen()) { acc += dt; while (acc >= DT) { step(); acc -= DT; if (mode !== "play" && mode !== "ending") break; } }
   if (mode === "ending" && (endQueue -= dt) <= 0) endScreen();
   if (B) battleFrame(dt);
   if (shown !== g.score) { shown += Math.ceil((g.score - shown) * Math.min(1, dt * 12)); if (shown > g.score) shown = g.score; } $("score").textContent = num(shown);
@@ -516,9 +604,10 @@ function frame(now) {
 (async () => {
   $("how").textContent = matchMedia("(pointer:coarse)").matches ? "좌우로 밀어 겨누고 손을 떼면 떨어집니다. 수박을 만들 때마다 도구가 하나씩 늘어납니다." : "마우스로 겨누고 눌러 떨어뜨립니다. 키보드는 ← → 이동, Space 떨어뜨리기, S 바꾸기, R 흔들기, G 집게, P 멈춤. 수박을 만들 때마다 도구가 하나씩 늘어납니다.";
   g = newGame(); makeWorld(); optUI(); menuButtons(); ui(); ranks();
-  await Promise.all([...TIERS.map((_, i) => load(i, `assets/fruits/fruit_${i}.webp?v=3`)), ...TIERS.map((_, i) => load("f" + i, `assets/fruits/face_${i}.webp?v=3`)), load("crate", "assets/crate.webp")]);
+  await Promise.all([...TIERS.map((_, i) => load(i, `assets/fruits/fruit_${i}.webp?v=4`)), ...TIERS.map((_, i) => load("f" + i, `assets/fruits/face_${i}.webp?v=4`)), load("crate", "assets/crate.webp")]);
+  if (guestOf) { history.replaceState(null, "", location.pathname + location.search); $("lobNick").value = opt.nick; show("pLobby"); lobbyMsg("친구가 배틀에 초대했어요! 닉네임을 적고 들어가세요."); paintLobby(); }
   ready = true; layout(); preview(); portrait($("logo"), TOP, 1); requestAnimationFrame(frame);
 })();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-if (location.hash === "#test") window.FP_TEST = { get g() { return g; }, get fruits() { return fruits; }, get mode() { return mode; }, add: addFruit, portrait, step, drop, aim: x => aim = x, finish, ui, TIERS, attack: n => attack(n, 210, 300), get B() { return B; } };
+if (location.hash === "#test") window.FP_TEST = { get g() { return g; }, get fruits() { return fruits; }, get mode() { return mode; }, add: addFruit, portrait, step, drop, aim: x => aim = x, finish, ui, TIERS, attack: n => attack(n, 210, 300), get B() { return B; }, makeBot, gen, startLocal, hurt };
 })();
