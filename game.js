@@ -556,7 +556,8 @@ function onLobby(list) {
     const m = room(NET.id).filter(p => p.s === 1).slice(0, MAXP), k = m.map(p => p.id).sort().join(); if (k !== autoKey) { autoKey = k; autoAt = Date.now() + 10000; }
     if (m.length > 1) { asked = 0; if (me.inv) LB.set({ inv: "" }); if (Date.now() >= autoAt) return hostStart(); }
     else {
-      if (asked) { const x = people.find(p => p.id === me.inv); if (!x || x.inv === "-" + NET.id || Date.now() - asked > 25000) { leaveRoom(); lobbyMsg(!x || x.inv !== "-" + NET.id ? "상대가 응답하지 않았어요." : `${x.n} 님이 다음에 하자고 했어요.`); return; } }
+      if (asked) { const x = people.find(p => p.id === me.inv); if (x && x.r === x.id && x.inv === NET.id && x.id < NET.id) return joinRoom(x.id); // 서로 동시에 도전 → 한쪽이 상대 방으로
+        if (!x || x.inv === "-" + NET.id || Date.now() - asked > 25000) { leaveRoom(); lobbyMsg(!x || x.inv !== "-" + NET.id ? "상대가 응답하지 않았어요." : `${x.n} 님이 다음에 하자고 했어요.`); return; } }
       if (quick) { const o = openRooms().filter(p => !p.inv && (room(p.id).length > 1 || p.id < NET.id))[0]; if (o) return joinRoom(o.id); } // 둘 다 방을 만들고 기다리는 경우
     }
   } else { const h = people.find(p => p.inv === NET.id && p.r === p.id && p.s === 1 && !(no[p.id] > Date.now())); if (h && (!invited || invited.id !== h.id)) { snd.fx("merge", 5, 2); buzz([40, 40, 40]); } invited = h || null; }
@@ -573,7 +574,7 @@ function paintLobby() {
   if (me.r) {
     const m = mineRoom().sort((a, b) => (b.id === me.r) - (a.id === me.r)), host = me.r === NET.id, n = m.filter(p => p.s === 1).length, left = Math.max(0, Math.ceil((autoAt - Date.now()) / 1000)), x = asked && people.find(p => p.id === me.inv);
     $("lobSlots").innerHTML = Array.from({ length: MAXP }, (_, i) => m[i] ? `<li class="on"><b>${esc(m[i].n)}</b>${m[i].s === 2 ? "경기 중" : m[i].id === me.r ? "방장" : "준비 완료"}</li>` : "<li>빈자리</li>").join("");
-    $("lobWait").textContent = x ? `${x.n} 님의 대답을 기다리는 중` : n < 2 ? "같이 할 사람을 기다리는 중. 두 명부터 시작해요." : host ? `${left}초 뒤 저절로 시작해요.` : "방장이 곧 시작해요."; $("lobStart").hidden = !host || n < 2;
+    $("lobWait").textContent = !host && m.length && m[0].id === me.r && m[0].s === 2 ? "방장이 경기 중이에요. 끝나면 같이 시작해요." : x ? `${x.n} 님의 대답을 기다리는 중` : n < 2 ? "같이 할 사람을 기다리는 중. 두 명부터 시작해요." : host ? `${left}초 뒤 저절로 시작해요.` : "방장이 곧 시작해요."; $("lobStart").hidden = !host || n < 2;
   } else {
     const o = people.filter(p => p.id !== NET.id), w = store.get(WINS, null); $("lobCount").textContent = `지금 접속한 사람 ${o.length + 1}명` + (w && w.n ? `, 내 전적 ${w.n}판 ${w.w}승` : "");
     const html = o.map(p => { const h = p.r && people.find(q => q.id === p.r), n = p.r ? room(p.r).length : 0; return `<li><span>${esc(p.n)}</span><small>${p.s === 2 ? "경기 중" : p.r ? `방에서 대기 ${n}/${MAXP}` : "대기실"}</small>${p.s === 0 ? `<button class="lite" data-ask="${p.id}">도전</button>` : p.s === 1 && h && h.s === 1 && n < MAXP ? `<button class="lite" data-join="${p.r}">참가</button>` : ""}</li>`; }).join("") || '<li class="none">아직 다른 사람이 없어요. 친구를 초대하거나, 바로 붙기를 누르고 기다려 보세요.</li>';
@@ -597,7 +598,7 @@ click("lobQuick", () => { const o = openRooms().filter(p => !p.inv)[0]; quick = 
 addEventListener("hashchange", () => { if (!B && /^#r=[0-9a-f]{16}$/.test(location.hash)) location.reload(); });
 click("lobStart", hostStart); click("lobLeave", leaveRoom); click("lobBack", () => { quick = false; invited = null; guestOf = ""; LB.leave(); show("pStart"); });
 $("lobList").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; lobbyMsg(""); if (b.dataset.join) joinRoom(b.dataset.join); else { joinRoom(NET.id); asked = Date.now(); LB.set({ inv: b.dataset.ask }); paintLobby(); } });
-click("lobYes", () => invited && joinRoom(invited.id)); click("lobNo", () => { if (!invited) return; no[invited.id] = Date.now() + 30000; LB.set({ inv: "-" + invited.id }); invited = null; paintLobby(); });
+click("lobYes", () => { if (!invited) return; if (room(invited.id).length >= MAXP) return lobbyMsg("방이 가득 찼어요."); joinRoom(invited.id); }); click("lobNo", () => { if (!invited) return; no[invited.id] = Date.now() + 30000; LB.set({ inv: "-" + invited.id }); invited = null; paintLobby(); });
 click("stayBtn", () => show(null)); click("quitBtn", () => { if (B.local) return menu(); battleOut(); backToRoom(); }); click("againRoom", backToRoom); click("resHome", () => { if (B && B.link) B.link.close(); LB.leave(); menu(); });
 setInterval(() => { if (!$("pLobby").hidden && LB.me && LB.me.r) paintLobby(); }, 500);
 addEventListener("pagehide", () => { if (B && !B.out) battleOut(); if (B && B.link) B.link.close(); LB.leave(); });
