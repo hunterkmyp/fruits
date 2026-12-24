@@ -271,7 +271,7 @@ function pause() { if (B) return quitAsk(); if (mode !== "play") return; mode = 
 function resume() { if (mode !== "pause") return; mode = "play"; snd.unlock(); snd.play(true); show(null); ui(); }
 function drop() {
   if (mode !== "play" || g.cool > 0 || picking) return;
-  snd.unlock(); aimShown = clampAim(g.cur); addFruit(g.cur, aimShown, DROP_Y, 0, 0, 3); snd.fx("drop");
+  snd.unlock(); aimShown = clampAim(g.cur); addFruit(g.cur, aimShown + (Math.random() - .5) * 1.6, DROP_Y, 0, 0, 3).body.setAngularVelocity((Math.random() - .5) * 1.2); /* 아주 조금 어긋나게 → 탑처럼 서지 않음 */ snd.fx("drop");
   g.cur = g.next; g.next = rnd(); g.cool = .45; g.drops++; if (g.drops === 2) store.set("fruit_pop_seen", 1);
   ui(); if (g.drops % 3 === 0) keep();
 }
