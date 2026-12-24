@@ -83,5 +83,5 @@
       }
     };
   }
-  window.FP_NET = { id, now, lobby, match };
+  window.FP_NET = { id, now, lobby, match }; // net-server.js 가 서버컴 대전 서버 판을 앞에 끼움 (서버가 꺼져 있으면 이 판을 씀)
 })();
