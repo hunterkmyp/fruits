@@ -506,7 +506,7 @@ function drawBattle() {
 /* 상대 화면(작게) */
 function rivals() {
   const el = $("rivals"), on = !!B; document.body.classList.toggle("battle", on); el.hidden = !on; if (!on) { el.innerHTML = ""; if (ready) layout(); return; }
-  el.style.setProperty("--n", B.peers.size); el.classList.toggle("many", B.peers.size > 2); el.innerHTML = [...B.peers.values()].map(p => `<div class="rv" data-id="${p.id}"><canvas></canvas><p><span>${esc(p.n)}</span><b>0</b></p></div>`).join("");
+  el.style.setProperty("--n", B.peers.size); el.classList.toggle("many", B.peers.size > 2); el.innerHTML = [...B.peers.values()].map(p => `<div class="rv" data-id="${esc(p.id)}"><canvas></canvas><p><span>${esc(p.n)}</span><b>0</b></p></div>`).join("");
   for (const d of el.children) { const p = B.peers.get(d.dataset.id); p.el = d; p.cv = d.querySelector("canvas"); p.sc = d.querySelector("b"); }
 }
 function drawRivals(dt) {
@@ -567,7 +567,9 @@ function hostStart() {
   const m = [{ id: NET.id }, ...room(NET.id).filter(p => p.s === 1 && p.id !== NET.id)].slice(0, MAXP); if (m.length < 2 || B) return;
   const t = Math.round(NET.now()) + 5500, ids = m.map(p => p.id); lastGo = t; autoKey = ""; LB.set({ s: 2, go: t, pl: ids.join(), inv: "" }); go(NET.id, t, ids, true);
 }
-function go(host, t, ids, own) { quick = false; guestOf = ""; if (!own) LB.set({ s: 2 }); startBattle(host + "x" + t.toString(36), t, ids.map(i => ({ id: i, n: i === NET.id ? opt.nick : (people.find(p => p.id === i) || { n: "손님" }).n }))); }
+function go(host, t, ids, own) {
+  ids = [...new Set(ids)].filter(i => /^[0-9a-f]{16}$/.test(i)).slice(0, MAXP); // 방장이 보낸 목록은 믿지 않음: 번호 모양만 받음 (화면에 그대로 들어가므로)
+  quick = false; guestOf = ""; if (!own) LB.set({ s: 2 }); startBattle(host + "x" + t.toString(36), t, ids.map(i => ({ id: i, n: i === NET.id ? opt.nick : (people.find(p => p.id === i) || { n: "손님" }).n }))); }
 function paintLobby() {
   const me = LB.me, inn = !!me; $("lobForm").hidden = inn; $("lobIn").hidden = !inn; $("lobRoom").hidden = !inn || !me.r; $("lobAll").hidden = !inn || !!me.r; $("lobInv").hidden = !inn || !invited || !!me.r; if (!inn) return;
   if (invited) $("lobInvText").textContent = `${invited.n} 님이 도전했어요!`;
