@@ -28,6 +28,10 @@ const store = {
 };
 const BEST = "fruit_merge_best_v1", RANKS = "fruit_merge_top5_v1", SAVE = "fruit_pop_save_v2", OPT = "fruit_pop_opt_v2";
 const opt = Object.assign({ m: .5, s: .8, song: "calm", vib: 1, nick: "" }, store.get(OPT, {}));
+// 저장값이 깨져 있으면 기본값으로 되돌림
+for (const [k, d] of [["m", .5], ["s", .8]]) if (!(Number.isFinite(opt[k]) && opt[k] >= 0 && opt[k] <= 1)) opt[k] = d;
+if (opt.song !== "calm" && opt.song !== "upbeat") opt.song = "calm";
+if (typeof opt.nick !== "string") opt.nick = "";
 const saveOpt = () => store.set(OPT, opt);
 const snd = window.FP_SOUND, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const buzz = p => { if (opt.vib && navigator.vibrate) try { navigator.vibrate(p); } catch {} };
@@ -247,7 +251,7 @@ function show(id) { for (const p of ["pStart", "pPause", "pEnd", "pLobby", "pQui
 
 /* ---------- 순위 ---------- */
 let tab = "net";
-const local = () => { const l = store.get(RANKS, []); return Array.isArray(l) ? l : []; };
+const local = () => { const l = store.get(RANKS, []); return Array.isArray(l) ? l.filter(r => r && Number.isFinite(r.score)) : []; };
 const boards = () => [$("startRank"), $("endRank"), $("sideRank")];
 function list(rows, none) { return rows.length ? "<ol>" + rows.map((r, i) => `<li class="${r.me ? "me" : ""}"><span>${i + 1}</span><span>${esc(r.n)}</span><span>${num(r.s)}</span></li>`).join("") + "</ol>" : `<p class="empty">${none}</p>`; }
 async function ranks(force) {
