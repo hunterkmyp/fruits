@@ -167,3 +167,59 @@ body:not(.tall) .lots .rv{--h:min(24dvh,calc((100dvh - 200px)/3 - 46px))}
 .rooms span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rooms small{font-size:16px}.rooms b{font-size:18px;color:#c62a1f}
 .rooms .none{padding:8px 0;font-size:17px;line-height:1.45;word-break:keep-all}
 #lobAll .people{max-height:22vh}
+
+/* 화면 방향별 사용성 */
+.two{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)} /* 숨긴 버튼이 있으면 남은 버튼이 넓게 */
+#lobAll .col>*+*{margin-top:12px}
+.row .lb{white-space:nowrap}
+/* 세로 폰: 게임 중에 뜨는 창은 엄지가 닿는 아래쪽 */
+.tall :is(#pPause,#pQuit,#pEnd,#pResult){align-self:end;margin-bottom:var(--b)}
+/* 가로 폰: 두 단으로 나눠 스크롤 없이 */
+@media (max-height:500px) and (orientation:landscape){
+  .veil{padding:8px max(10px,var(--r)) 8px max(10px,var(--l))}
+  .board{max-height:calc(100dvh - 16px);padding:10px 18px}
+  .board .lead,.board .how{font-size:16px;line-height:1.35}
+  h2{font-size:28px}
+  :is(#pStart,#pPause,#pEnd){width:min(760px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:22px;row-gap:8px;align-content:start}
+  :is(#pStart,#pPause,#pEnd)>*{margin:0;min-width:0}
+  #pStart>*{grid-column:1}#pStart>.rank{grid-column:2;grid-row:1/span 6;align-self:start;max-height:calc(100dvh - 40px);overflow:auto}
+  #pStart>.how{font-size:15px}
+  #pPause>h2,#pPause>.go,#pPause>.two{grid-column:1/-1}
+  #pPause .opt{min-height:46px;font-size:19px}
+  #pPause .lite{padding:9px}
+  #pEnd>*{grid-column:1}#pEnd>.rank{grid-column:2;grid-row:1/span 7;align-self:start;max-height:calc(100dvh - 40px);overflow:auto}
+  #pEnd .final strong{font-size:44px}
+  #pLobby{width:min(800px,100%)}
+  #pLobby>h2{font-size:24px}
+  #lobForm:not([hidden]),#lobAll:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:22px;align-items:start}
+  #lobForm>p{grid-column:1;margin:0}#lobForm>.line{grid-column:1;margin:0}
+  #lobForm>.bots{grid-column:2;grid-row:1/span 2;margin:0;padding:0 0 0 18px;border-top:0;border-left:3px dashed rgba(43,26,16,.25)}
+  .bots .seg{width:76%}.bots .opt{min-height:42px;font-size:18px}.bots p{font-size:15px}
+  #lobAll>.lead{grid-column:1/-1;margin:0}
+  #lobAll .col>*+*{margin-top:8px}
+  #lobAll .lite.wide,#lobAll .go{padding:9px;font-size:19px}
+  .rooms,#lobAll .people{max-height:34vh}
+  #lobRoom .slots{grid-template-columns:repeat(3,minmax(0,1fr))}.slots li{min-height:54px;padding:4px}
+  #lobRoom .lead{margin:6px 0}
+  #lobRoom>button{display:inline-block;width:auto;min-width:30%;margin:0 4px;padding:9px 14px;font-size:19px;vertical-align:middle}
+  #lobBack{padding:8px;font-size:18px;margin-top:8px}
+  .stk{max-width:84px}
+}
+@media (pointer:coarse){.board .tabs button{min-height:42px}#lobBack{min-height:42px}}
+/* 방 목록: 이름은 윗줄, 인원·상태는 아랫줄 */
+.rooms button{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n go" "s go";row-gap:2px}
+.rooms button span{grid-area:n}.rooms button small{grid-area:s}.rooms button b{grid-area:go}
+/* 붙기·초대는 한 줄에 나란히 */
+@media all{
+  #lobAll .col:last-child{display:grid;grid-template-columns:1fr 1fr;column-gap:8px;align-content:start}
+  #lobAll .col:last-child>:is(h3,ul){grid-column:1/-1}
+  #lobAll .col:last-child>button{padding-left:4px;padding-right:4px;font-size:18px}
+}
+.tall #lobAll .people{max-height:15vh}
+@media (max-height:500px) and (orientation:landscape){
+  #lobAll .people{max-height:max(58px,calc(100dvh - 232px))}
+  .rooms{max-height:max(62px,calc(100dvh - 210px))}
+  #pLobby>h2{font-size:22px}#lobAll>.lead{font-size:14px}
+  #pLobby>*+*{margin-top:5px}.sub{margin:2px 0}
+}
+@media (max-width:600px) and (orientation:landscape){#lobAll .col:last-child>button{white-space:nowrap;font-size:15px!important}#lobBack{margin-top:2px!important}}

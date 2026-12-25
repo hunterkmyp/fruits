@@ -16,7 +16,7 @@
 <meta property="og:description" content="같은 과일끼리 붙여 수박을 만드는 게임">
 <meta property="og:image" content="https://hunterkmyp.github.io/fruits/assets/og.jpg">
 <meta property="og:url" content="https://hunterkmyp.github.io/fruits/">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <div id="game">
@@ -69,7 +69,7 @@
     <h2 id="endTitle">상자가 넘쳤어요</h2>
     <p class="final"><strong id="endScore">0</strong>점</p>
     <p class="lead" id="endInfo"></p>
-    <form id="sendForm"><input id="nick" maxlength="12" placeholder="닉네임 (12자까지)" autocomplete="off" aria-label="닉네임"><button class="lite" id="sendBtn">순위에 올리기</button></form>
+    <form id="sendForm"><input id="nick" maxlength="12" placeholder="닉네임" autocomplete="off" aria-label="닉네임"><button class="lite" id="sendBtn">순위에 올리기</button></form>
     <p id="sendMsg" role="status"></p>
     <div class="two"><button class="lite" id="copyBtn">결과 복사</button><button class="go" id="replayBtn">다시 하기</button></div>
     <div class="rank" id="endRank"></div>
@@ -85,7 +85,7 @@
         <button type="button" class="go battle-go" id="botGo">컴퓨터와 겨루기</button></div></form>
     <div id="lobIn" hidden>
       <div id="lobInv" class="invite" hidden><p id="lobInvText"></p><div class="two"><button class="lite" id="lobNo">다음에</button><button class="go" id="lobYes">받기</button></div></div>
-      <div id="lobAll"><p class="lead" id="lobCount"></p><h3 class="sub">방 목록</h3><ul id="lobRooms" class="rooms"></ul><button class="go" id="lobMake">방 만들기</button><h3 class="sub" id="lobWho">대기 중인 사람</h3><ul id="lobList" class="people"></ul><button class="lite wide" id="lobQuick">아무나와 바로 붙기</button><button class="lite wide" id="lobInvite">친구 초대하기</button></div>
+      <div id="lobAll"><p class="lead" id="lobCount"></p><div class="col"><h3 class="sub">방 목록</h3><ul id="lobRooms" class="rooms"></ul><button class="go" id="lobMake">방 만들기</button></div><div class="col"><h3 class="sub" id="lobWho">대기 중인 사람</h3><ul id="lobList" class="people"></ul><button class="lite wide" id="lobQuick">아무나와 바로 붙기</button><button class="lite wide" id="lobInvite">친구 초대하기</button></div></div>
       <div id="lobRoom" hidden><ul id="lobSlots" class="slots"></ul><p class="lead" id="lobWait"></p><button class="go" id="lobStart" hidden>지금 시작</button><button class="lite wide" id="lobShare">친구 초대하기</button><button class="lite wide" id="lobLeave">방에서 나가기</button></div>
     </div>
     <p id="lobMsg" role="status"></p>
