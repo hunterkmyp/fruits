@@ -553,6 +553,7 @@ function onLobby(list) {
   }
   if (me.r && me.r !== NET.id) { // 손님: 방장이 시작했는지 봄
     const h = people.find(p => p.id === me.r);
+    if (Date.now() - joinedAt < 8000 && room(me.r).length > MAXP) { leaveRoom(); lobbyMsg("방이 가득 찼어요."); return; } // 마지막 자리에 동시에 들어온 경우
     if (h) hostSeen = Date.now(); if (h ? h.r !== h.id && Date.now() - joinedAt > 6000 : Date.now() - hostSeen > 25000) { { leaveRoom(); lobbyMsg("방장이 나가서 방이 닫혔어요."); } }
     else if (h.go > lastGo && Math.abs(NET.now() - h.go) < 12000) { lastGo = h.go; const ids = h.pl.split(",").map(longId); if (ids.includes(NET.id)) return go(h.id, h.go, ids); }
   } else if (me.r) { // 방장: 두 명이 모이면 10초 뒤 저절로 시작
