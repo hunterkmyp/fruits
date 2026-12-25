@@ -582,8 +582,11 @@ function paintLobby() {
     $("lobWait").textContent = !host && m.length && m[0].id === me.r && m[0].s === 2 ? "방장이 경기 중이에요. 끝나면 같이 시작해요." : x ? `${x.n} 님의 대답을 기다리는 중` : n < 2 ? "같이 할 사람을 기다리는 중. 두 명부터 시작해요." : host ? (m.some(p => p.id !== me.r && p.s === 2) ? `아직 돌아오지 않은 사람이 있어요. ${left}초 뒤 시작해요.` : `${left}초 뒤 저절로 시작해요.`) : "방장이 곧 시작해요."; $("lobStart").hidden = !host || n < 2;
   } else {
     const o = people.filter(p => p.id !== NET.id), w = store.get(WINS, null); $("lobCount").textContent = `지금 접속한 사람 ${o.length + 1}명` + (w && w.n ? `, 내 전적 ${w.n}판 ${w.w}승` : "");
-    const html = o.map(p => { const h = p.r && people.find(q => q.id === p.r), n = p.r ? room(p.r).length : 0; return `<li><span>${esc(p.n)}</span><small>${p.s === 2 ? "경기 중" : p.r ? `방에서 대기 ${n}/${MAXP}` : "대기실"}</small>${p.s === 0 ? `<button class="lite" data-ask="${p.id}">도전</button>` : p.s === 1 && h && h.s === 1 && n < MAXP ? `<button class="lite" data-join="${p.r}">참가</button>` : ""}</li>`; }).join("") || '<li class="none">아직 다른 사람이 없어요. 친구를 초대하거나, 바로 붙기를 누르고 기다려 보세요.</li>';
-    if ($("lobList")._h !== html) { $("lobList")._h = html; $("lobList").innerHTML = html; }
+    // 방 목록: 줄 전체를 누르면 들어감. 경기 중인 방은 들어가 두면 다음 판부터 함께함
+    const rooms = o.filter(p => p.r === p.id).sort((a, b) => a.s - b.s).map(h => { const n = room(h.id).length, full = n >= MAXP; return `<li><button data-join="${h.id}"${full ? " disabled" : ""}><span>${esc(h.n)} 님의 방</span><small>${n}/${MAXP}, ${h.s === 2 ? "경기 중" : full ? "가득 참" : "대기 중"}</small><b>${full ? "" : "들어가기"}</b></button></li>`; }).join("") || '<li class="none">아직 방이 없어요. 방을 만들면 접속한 사람들에게 보여요.</li>';
+    const who = o.filter(p => !p.r).map(p => `<li><span>${esc(p.n)}</span><small>${p.s === 2 ? "경기 중" : "대기실"}</small>${p.s === 0 ? `<button class="lite" data-ask="${p.id}">도전</button>` : ""}</li>`).join("");
+    for (const [el, html] of [[$("lobRooms"), rooms], [$("lobList"), who]]) if (el._h !== html) { el._h = html; el.innerHTML = html; }
+    $("lobWho").hidden = !who;
   }
 }
 async function invite() {
@@ -602,7 +605,9 @@ $("lobForm").addEventListener("submit", enterLobby);
 click("lobQuick", () => { const o = openRooms().filter(p => !p.inv)[0]; quick = true; lobbyMsg(""); o ? joinRoom(o.id) : joinRoom(NET.id); });
 addEventListener("hashchange", () => { if (!B && /^#r=[0-9a-f]{16}$/.test(location.hash)) location.reload(); });
 click("lobStart", hostStart); click("lobLeave", leaveRoom); click("lobBack", () => { quick = false; invited = null; guestOf = ""; LB.leave(); show("pStart"); });
-$("lobList").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; lobbyMsg(""); if (b.dataset.join) joinRoom(b.dataset.join); else { joinRoom(NET.id); asked = Date.now(); LB.set({ inv: b.dataset.ask }); paintLobby(); } });
+click("lobMake", () => { lobbyMsg(""); joinRoom(NET.id); });
+$("lobRooms").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (room(b.dataset.join).length >= MAXP) return lobbyMsg("방이 가득 찼어요."); lobbyMsg(""); joinRoom(b.dataset.join); });
+$("lobList").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; lobbyMsg(""); joinRoom(NET.id); asked = Date.now(); LB.set({ inv: b.dataset.ask }); paintLobby(); });
 click("lobYes", () => { if (!invited) return; if (room(invited.id).length >= MAXP) return lobbyMsg("방이 가득 찼어요."); joinRoom(invited.id); }); click("lobNo", () => { if (!invited) return; no[invited.id] = Date.now() + 30000; LB.set({ inv: "-" + invited.id }); invited = null; paintLobby(); });
 click("stayBtn", () => show(null)); click("quitBtn", () => { if (B.local) return menu(); battleOut(); backToRoom(); }); click("againRoom", backToRoom); click("resHome", () => { if (B && B.link) B.link.close(); LB.leave(); menu(); });
 setInterval(() => { if (!$("pLobby").hidden && LB.me && LB.me.r) paintLobby(); }, 500);
