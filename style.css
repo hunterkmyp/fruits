@@ -175,7 +175,7 @@ body:not(.tall) .lots .rv{--h:min(24dvh,calc((100dvh - 200px)/3 - 46px))}
 /* 세로 폰: 게임 중에 뜨는 창은 엄지가 닿는 아래쪽 */
 .tall :is(#pPause,#pQuit,#pEnd,#pResult){align-self:end;margin-bottom:var(--b)}
 /* 가로 폰: 두 단으로 나눠 스크롤 없이 */
-@media (max-height:500px) and (orientation:landscape){
+@media (max-height:500px) and (min-width:540px) and (orientation:landscape){
   .veil{padding:8px max(10px,var(--r)) 8px max(10px,var(--l))}
   .board{max-height:calc(100dvh - 16px);padding:10px 18px}
   .board .lead,.board .how{font-size:16px;line-height:1.35}
@@ -216,7 +216,7 @@ body:not(.tall) .lots .rv{--h:min(24dvh,calc((100dvh - 200px)/3 - 46px))}
   #lobAll .col:last-child>button{padding-left:4px;padding-right:4px;font-size:18px}
 }
 .tall #lobAll .people{max-height:15vh}
-@media (max-height:500px) and (orientation:landscape){
+@media (max-height:500px) and (min-width:540px) and (orientation:landscape){
   #lobAll .people{max-height:max(58px,calc(100dvh - 232px))}
   .rooms{max-height:max(62px,calc(100dvh - 210px))}
   #pLobby>h2{font-size:22px}#lobAll>.lead{font-size:14px}
